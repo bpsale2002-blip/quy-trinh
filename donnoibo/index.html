@@ -69,6 +69,11 @@ button:focus-visible,.tabs a:focus-visible{outline:3px solid var(--hot);outline-
 .hot{color:var(--hot);font-weight:700}
 .empty{text-align:center;color:var(--mute);padding:28px 10px}
 .act{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.act textarea{min-height:56px}
+.snap{margin-top:10px;font-size:14px;padding:7px 12px;min-height:38px}
+.shot{position:fixed;inset:0;z-index:50;background:rgb(15 29 58 / .7);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}
+.shot img{max-width:min(520px,100%);max-height:72vh;border-radius:10px;box-shadow:0 10px 30px rgb(0 0 0 / .35);background:#fff}
+.shot .bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.shot p{margin:0;color:#fff;font-size:13px;text-align:center}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(120px);background:var(--ink);color:var(--paper);padding:12px 18px;border-radius:12px;font-size:15px;transition:transform .25s;max-width:92vw;z-index:9}
 #toast.on{transform:translateX(-50%)}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
@@ -172,6 +177,7 @@ footer{text-align:center;font-size:13px;color:var(--mute);padding:0 16px 30px}
   </section>
 </main>
 <footer>Đơn được lưu vào hệ thống của công ty. Kết quả duyệt xem ở tab "Tra cứu đơn".</footer>
+<div class="shot" id="shot" hidden role="dialog" aria-label="Hình đơn"><img id="shotImg" alt="Hình đơn"><div class="bar"><button type="button" id="shotShare">Gửi Zalo / Chia sẻ</button><button type="button" class="ghost" id="shotSave" style="background:#fff">Tải ảnh về</button><button type="button" class="ghost" id="shotClose" style="background:#fff">Đóng</button></div><p>Trên điện thoại có thể nhấn giữ vào ảnh để lưu.</p></div>
 <div id="toast" role="status"></div>
 <script>
 (function(){
@@ -229,7 +235,8 @@ $('#form').addEventListener('submit',function(e){e.preventDefault();
 });
 
 /* card */
-var card=function(r,admin){
+var REC={};
+var card=function(r,admin){REC[r.id]=r;
   var rows=[['Mã đơn',r.id],['Chi tiết',r.summary],[r.type==='idea'?'Nội dung':'Lý do',r.reason]];
   if(admin)rows.splice(1,0,['SĐT',r.phone]);
   var dl=rows.filter(function(x){return x[1]}).map(function(x){return '<dt>'+esc(x[0])+'</dt><dd>'+esc(x[1])+'</dd>'}).join('');
@@ -238,7 +245,46 @@ var card=function(r,admin){
     '<button class="ok" data-dec="Đã duyệt" data-id="'+esc(r.id)+'">Duyệt</button><button class="no" data-dec="Từ chối" data-id="'+esc(r.id)+'">Từ chối</button>'+
     (r.status!=='Chờ duyệt'?'<button class="ghost" data-dec="Chờ duyệt" data-id="'+esc(r.id)+'">Đưa về chờ duyệt</button>':'')+'</div></div>':'';
   return '<article class="card"><span class="stamp '+(CLS[r.status]||'s-pending')+'">'+esc(r.status.toUpperCase())+'</span><h3>'+esc(r.typeName)+(r.type==='idea'&&r.f&&r.f.title?': '+esc(r.f.title):'')+'</h3>'+
-    '<div class="meta">'+esc(r.name)+' · '+esc(r.dept)+' · '+esc(r.at)+(r.urgent?' · <span class="hot">GẤP</span>':'')+'</div><dl>'+dl+'</dl>'+reply+act+'</article>'};
+    '<div class="meta">'+esc(r.name)+' · '+esc(r.dept)+' · '+esc(r.at)+(r.urgent?' · <span class="hot">GẤP</span>':'')+'</div><dl>'+dl+'</dl>'+reply+'<button type="button" class="ghost snap" data-snap="'+esc(r.id)+'">📷 Lưu hình đơn</button>'+act+'</article>'};
+
+/* ===== lưu hình đơn ===== */
+var SC={'Chờ duyệt':'#ea6a0c','Đã duyệt':'#14804a','Từ chối':'#c23131'};
+var wrapLines=function(g,t,w){var out=[];String(t==null?'':t).split('\n').forEach(function(par){var words=par.split(' '),line='';
+  words.forEach(function(wd){var test=line?line+' '+wd:wd;if(g.measureText(test).width>w&&line){out.push(line);line=wd}else line=test});out.push(line)});return out};
+var drawShot=function(r){
+  var W=1080,P=64,F='"Be Vietnam Pro",system-ui,sans-serif',c=document.createElement('canvas'),g=c.getContext('2d');
+  var rows=[['Mã đơn',r.id],['Người gửi',r.name],['Bộ phận',r.dept],['Gửi lúc',r.at+(r.urgent?'  ·  GẤP':'')],['Chi tiết',r.summary],[r.type==='idea'?'Nội dung':'Lý do',r.reason]].filter(function(x){return x[1]});
+  var decided=r.status!=='Chờ duyệt';
+  var reply=decided||r.note?((r.by||'Quản lý')+(r.decidedAt?' · '+r.decidedAt:'')+': '+(r.note||(r.status==='Đã duyệt'?'Đồng ý.':r.status==='Từ chối'?'Không đồng ý.':''))):'';
+  var layout=function(draw){var y=0;
+    if(draw){g.fillStyle='#1456d6';g.fillRect(0,0,W,190);g.fillStyle='rgba(255,255,255,.85)';g.font='600 28px '+F;g.fillText('CÔNG TY TNHH VIỆT THẮNG · ĐƠN NỘI BỘ',P,70);
+      g.fillStyle='#fff';g.font='800 54px '+F;g.fillText(String(r.typeName||'').toUpperCase(),P,140)}
+    y=250;
+    rows.forEach(function(x){g.font='500 28px '+F;if(draw){g.fillStyle='#5a6a86';g.fillText(x[0],P,y)}y+=46;
+      g.font='600 36px '+F;wrapLines(g,x[1],W-2*P).forEach(function(l){if(draw){g.fillStyle=(x[0]==='Gửi lúc'&&r.urgent)?'#0f1d3a':'#0f1d3a';g.fillText(l,P,y)}y+=50});y+=22});
+    if(reply){y+=6;g.font='500 32px '+F;var ls=wrapLines(g,reply,W-2*P-40),h=ls.length*46+40;
+      if(draw){g.fillStyle='#e3ecfd';g.fillRect(P,y-10,W-2*P,h);g.fillStyle='#1456d6';g.fillRect(P,y-10,8,h);g.fillStyle='#0f1d3a';ls.forEach(function(l,i){g.fillText(l,P+30,y+34+i*46)})}y+=h+20}
+    y+=40;if(draw){g.strokeStyle='#d6e0f0';g.lineWidth=2;g.beginPath();g.moveTo(P,y-40);g.lineTo(W-P,y-40);g.stroke();
+      g.fillStyle='#5a6a86';g.font='500 26px '+F;g.fillText('Đơn Nội Bộ · Việt Thắng',P,y);}
+    return y+50};
+  g.font='600 36px '+F;var H=layout(false);c.width=W;c.height=H;g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);layout(true);
+  /* con dấu trạng thái */
+  var col=SC[r.status]||'#ea6a0c',txt=String(r.status||'').toUpperCase();g.save();g.translate(W-P-170,250);g.rotate(-0.07);g.font='800 40px '+F;
+  var tw=g.measureText(txt).width;g.strokeStyle=col;g.lineWidth=6;g.strokeRect(-tw/2-22,-42,tw+44,64);g.fillStyle=col;g.textAlign='center';g.fillText(txt,0,4);g.restore();
+  return c};
+var SHOT=null;
+var openShot=function(id){var r=REC[id];if(!r)return;
+  var go=function(){var c=drawShot(r);c.toBlob(function(b){if(!b){toast('Không tạo được hình.');return}
+    SHOT={file:new File([b],'Don-'+r.id+'.png',{type:'image/png'}),url:URL.createObjectURL(b),id:r.id};
+    $('#shotImg').src=SHOT.url;$('#shotShare').hidden=!(navigator.canShare&&navigator.canShare({files:[SHOT.file]}));$('#shot').hidden=false},'image/png')};
+  (document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(go,go)};
+var closeShot=function(){$('#shot').hidden=true;if(SHOT){URL.revokeObjectURL(SHOT.url);SHOT=null}};
+document.addEventListener('click',function(e){var b=e.target.closest('button[data-snap]');if(b)openShot(b.dataset.snap)});
+$('#shotClose').addEventListener('click',closeShot);
+$('#shot').addEventListener('click',function(e){if(e.target.id==='shot')closeShot()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('#shot').hidden)closeShot()});
+$('#shotShare').addEventListener('click',function(){if(!SHOT)return;navigator.share({files:[SHOT.file],title:'Đơn '+SHOT.id}).catch(function(err){if(err&&err.name!=='AbortError')toast('Không chia sẻ được, hãy bấm Tải ảnh về.')})});
+$('#shotSave').addEventListener('click',function(){if(!SHOT)return;var a=document.createElement('a');a.href=SHOT.url;a.download=SHOT.file.name;document.body.appendChild(a);a.click();a.remove()});
 
 /* tra cứu */
 $('#look').addEventListener('submit',function(e){e.preventDefault();var c=$('#lkCode').value.trim().toUpperCase(),cs=codes();if(c&&cs.indexOf(c)<0)cs.unshift(c);
