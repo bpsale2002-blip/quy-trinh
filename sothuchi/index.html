@@ -116,7 +116,7 @@ td.in{color:var(--in)}td.out{color:var(--out)}
  body{background:#fff}
  body>*:not(#pv){display:none!important}
  .pv{position:static!important;background:none!important;padding:0!important;overflow:visible!important}
- .pvbar{display:none!important}
+ .pvbar,.trw,#iab{display:none!important}
  .sheet{width:auto;margin:0;padding:0;border-radius:0;font-size:13.5px}
  .vs{font-size:12.5px}.vt h2{font-size:22px}
 }
@@ -190,6 +190,7 @@ td.in{color:var(--in)}td.out{color:var(--out)}
   </div>
 </main>
 <div class="pv" id="pv" hidden role="dialog" aria-label="Xem trước phiếu"><div class="pvbar"><button type="button" id="pvPrint">In phiếu</button><button type="button" class="ghost" id="pvClose">Đóng</button><select id="pvLang" aria-label="Ngôn ngữ phiếu"><option value="vi">Tiếng Việt</option><option value="zh">中文</option><option value="both">Song ngữ Việt – 中文</option></select><span>2 liên trên 1 tờ A4 · cắt theo đường gạch</span></div><div class="sheet" id="printArea"></div></div>
+<div class="pv" id="iab" hidden role="dialog" aria-label="Mở bằng trình duyệt" style="z-index:30;display:grid;place-items:center"><div class="paper" style="max-width:420px;margin:auto"><h3 style="margin:0 0 8px">Không in được trong Zalo</h3><p style="margin:0 0 12px">Trình duyệt bên trong Zalo/Facebook không có chức năng in. Bấm dấu <b>⋯</b> ở góc trên bên phải → <b>Mở bằng trình duyệt</b> (Safari hoặc Chrome), rồi mở phiếu và bấm <b>In phiếu</b>.</p><div class="row" style="margin-top:0"><button type="button" id="iabCopy">Chép link</button><button type="button" class="ghost" id="iabClose">Đóng</button></div></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -344,7 +345,7 @@ var voucher=function(r,which){
    '<div class="vf">'+L('got')+c+' ...................................................................................</div></div>'};
 var PID=null;
 var TR={},trKey=function(r){return r.id+'|'+r.text+'|'+r.note};
-var trv=function(r,f){var v=r[f]||'',t=TR[trKey(r)];if(LANG==='vi'||!v)return esc(v);if(!t)return esc(v)+' <i style="color:#888">(đang dịch…)</i>';var z=t[f]||'';if(!z||z===v)return esc(v);return LANG==='zh'?esc(z):esc(v)+' / '+esc(z)};
+var trv=function(r,f){var v=r[f]||'',t=TR[trKey(r)];if(LANG==='vi'||!v)return esc(v);if(!t)return esc(v)+' <i class="trw" style="color:#888">(đang dịch…)</i>';var z=t[f]||'';if(!z||z===v)return esc(v);return LANG==='zh'?esc(z):esc(v)+' / '+esc(z)};
 var needTr=function(r){if(LANG==='vi'||(trKey(r) in TR)||(!r.text&&!r.note))return;var key=trKey(r);TR[key]=null;
   run('dich',K,[r.text||'',r.note||'']).then(function(a){TR[key]={text:a[0]||'',note:a[1]||''}},function(){TR[key]={text:'',note:''};toast('Không dịch được nội dung, phiếu giữ tiếng Việt.')}).then(function(){if(PID===r.id&&!$('#pv').hidden)renderPrint()})};
 var renderPrint=function(){var r=ROWS.filter(function(x){return x.id===PID})[0];if(r)needTr(r);if(r)$('#printArea').innerHTML=voucher(r,1)+voucher(r,2)};
@@ -354,7 +355,15 @@ $('#pvLang').addEventListener('change',function(e){LANG=e.target.value;store.set
 var closePrint=function(){$('#pv').hidden=true;document.body.style.overflow=''};
 $('#pvClose').addEventListener('click',closePrint);
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('#pv').hidden)closePrint()});
-$('#pvPrint').addEventListener('click',function(){try{window.print()}catch(e){toast('Không mở được hộp thoại in. Hãy dùng menu trình duyệt → In.')}});
+var inApp=/Zalo|FBAN|FBAV|FB_IAB|Messenger|Instagram|Line\/|TikTok|MicroMessenger/i.test(navigator.userAgent||'');
+var trPending=function(){var r=ROWS.filter(function(x){return x.id===PID})[0];return !!r&&LANG!=='vi'&&TR[trKey(r)]===null};
+var doPrint=function(){document.body.style.overflow='';setTimeout(function(){try{window.print()}catch(e){toast('Không mở được hộp thoại in. Hãy dùng menu trình duyệt → In.')}document.body.style.overflow='hidden'},300)};
+$('#pvPrint').addEventListener('click',function(){
+  if(inApp){$('#iab').hidden=false;return}
+  if(!trPending())return doPrint();
+  toast('Đang dịch nội dung, chờ chút rồi in…');var n=0,t=setInterval(function(){if(!trPending()||++n>30){clearInterval(t);doPrint()}},200)});
+$('#iabCopy').addEventListener('click',function(){var u=location.href;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){toast('Đã chép link. Mở Safari/Chrome và dán vào.')},function(){prompt('Chép link này, mở bằng Safari/Chrome:',u)})});
+$('#iabClose').addEventListener('click',function(){$('#iab').hidden=true});
 
 var gate=function(m){$('#gateMsg').innerHTML=m};
 (function(cb){var k='';try{k=new URLSearchParams(location.search).get('k')||''}catch(e){}cb({parameter:{k:k}})})(function(loc){
