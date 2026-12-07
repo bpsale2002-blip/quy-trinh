@@ -336,14 +336,18 @@ var voucher=function(r,which){
   return '<div class="vc"><div class="vh"><div><b>'+esc(CO.ten)+'</b><br>'+esc(CO.diaChi)+'</div><div class="ms"><b>'+L('ms')+' '+(thu?'01':'02')+' - TT</b><br><i>'+L(which===1?'l1':thu?'l2t':'l2c')+'</i></div></div>'+
    '<div class="vt"><div></div><div><h2>'+(LANG==='zh'?T[1]:T[0])+'</h2>'+(LANG==='both'?'<div class="zt">'+T[1]+'</div>':'')+'<div class="dt">'+(LANG==='vi'?dvi:LANG==='zh'?dzh:dvi+'<br>'+dzh)+'</div></div>'+
    '<div class="no">'+L('so')+c+' <b>'+esc(r.id)+'</b><br>'+L('no')+c+' '+(thu?'111':'..........')+'<br>'+L('co')+c+' '+(thu?'..........':'111')+'</div></div>'+
-   line(L(thu?'whoT':'whoC'),esc(r.who))+line(L('addr'),'')+line(L(thu?'whyT':'whyC'),esc(r.text))+
+   line(L(thu?'whoT':'whoC'),esc(r.who))+line(L('addr'),'')+line(L(thu?'whyT':'whyC'),trv(r,'text'))+
    line(L('amt'),LANG==='zh'?r.amt.toLocaleString('vi-VN')+' 越南盾':vnd(r.amt))+
    (LANG!=='zh'?line('Viết bằng chữ',esc(docSo(r.amt)),'i'):'')+(LANG!=='vi'?line('大写金额',cnUpper(r.amt),'i'):'')+
-   line(L('att'),esc(r.note),'b',L('attE'))+
+   line(L('att'),trv(r,'note'),'b',L('attE'))+
    '<div class="vs">'+[['mk',esc(r.by)],[thu?'pT':'pC','']].map(function(s){return '<div><b>'+L(s[0])+'</b><i>'+L('sign')+'</i><div class="nm">'+s[1]+'</div></div>'}).join('')+'</div>'+
    '<div class="vf">'+L('got')+c+' ...................................................................................</div></div>'};
 var PID=null;
-var renderPrint=function(){var r=ROWS.filter(function(x){return x.id===PID})[0];if(r)$('#printArea').innerHTML=voucher(r,1)+voucher(r,2)};
+var TR={},trKey=function(r){return r.id+'|'+r.text+'|'+r.note};
+var trv=function(r,f){var v=r[f]||'',t=TR[trKey(r)];if(LANG==='vi'||!v)return esc(v);if(!t)return esc(v)+' <i style="color:#888">(đang dịch…)</i>';var z=t[f]||'';if(!z||z===v)return esc(v);return LANG==='zh'?esc(z):esc(v)+' / '+esc(z)};
+var needTr=function(r){if(LANG==='vi'||(trKey(r) in TR)||(!r.text&&!r.note))return;var key=trKey(r);TR[key]=null;
+  run('dich',K,[r.text||'',r.note||'']).then(function(a){TR[key]={text:a[0]||'',note:a[1]||''}},function(){TR[key]={text:'',note:''};toast('Không dịch được nội dung, phiếu giữ tiếng Việt.')}).then(function(){if(PID===r.id&&!$('#pv').hidden)renderPrint()})};
+var renderPrint=function(){var r=ROWS.filter(function(x){return x.id===PID})[0];if(r)needTr(r);if(r)$('#printArea').innerHTML=voucher(r,1)+voucher(r,2)};
 var openPrint=function(id){if(!ROWS.some(function(x){return x.id===id}))return;PID=id;$('#pvLang').value=LANG;renderPrint();
   $('#pv').hidden=false;document.body.style.overflow='hidden';$('#pvPrint').focus()};
 $('#pvLang').addEventListener('change',function(e){LANG=e.target.value;store.set('tc-lang',LANG);renderPrint()});
