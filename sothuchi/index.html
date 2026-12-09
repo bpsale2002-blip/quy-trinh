@@ -108,7 +108,11 @@ td.in{color:var(--in)}td.out{color:var(--out)}
 .vl b,.vl i{flex:1;border-bottom:1px dotted #555;min-height:1.4em}
 .vs{display:grid;grid-template-columns:repeat(2,1fr);text-align:center;margin-top:3mm;font-size:12.5px}
 .vs b{display:block}.vs i{display:block;font-size:11.5px}
-.vs .nm{margin-top:15mm;font-weight:700}
+.vs .nm{margin-top:0;font-weight:700}
+.vs .sgb{height:15mm;display:flex;align-items:flex-end;justify-content:center}.vs .sg{max-height:100%;max-width:90%}
+.sgw{width:min(560px,94vw);margin:auto}.sgw h3{margin:0 0 8px}
+#sgCv{display:block;width:100%;aspect-ratio:5/2;border:2px dashed var(--line);border-radius:10px;touch-action:none;background:#fff;cursor:crosshair}
+.sgw .row{margin-top:10px}.sgw label{display:flex;gap:8px;align-items:center;font-size:14px;margin-top:10px}.sgw label input{width:auto;min-height:0}
 .vf{margin-top:2mm;font-size:12.5px}
 @media (max-width:560px){.sheet{padding:4mm;font-size:12px}.vs{font-size:10.5px}.vt h2{font-size:18px}}
 @page{size:A4;margin:8mm}
@@ -123,7 +127,7 @@ td.in{color:var(--in)}td.out{color:var(--out)}
  .sheet{line-height:1.38}
  .vc{break-inside:avoid;page-break-inside:avoid}
  .vc+.vc{margin-top:3mm;padding-top:5mm}
- .vs .nm{margin-top:11mm}
+ .vs .sgb{height:11mm}
  .vc:last-child{padding-bottom:0}
 }
 </style>
@@ -195,8 +199,9 @@ td.in{color:var(--in)}td.out{color:var(--out)}
     <p class="foot"><a id="sheetLink" href="#" target="_blank" rel="noopener">Mở file Google Sheet</a> · dữ liệu lưu tự động</p>
   </div>
 </main>
-<div class="pv" id="pv" hidden role="dialog" aria-label="Xem trước phiếu"><div class="pvbar"><button type="button" id="pvPrint">In phiếu</button><button type="button" class="ghost" id="pvClose">Đóng</button><select id="pvLang" aria-label="Ngôn ngữ phiếu"><option value="vi">Tiếng Việt</option><option value="zh">中文</option><option value="both">Song ngữ Việt – 中文</option></select><span>2 liên trên 1 tờ A4 · cắt theo đường gạch</span></div><div class="sheet" id="printArea"></div></div>
+<div class="pv" id="pv" hidden role="dialog" aria-label="Xem trước phiếu"><div class="pvbar"><button type="button" id="pvPrint">In phiếu</button><button type="button" class="ghost" id="pvClose">Đóng</button><button type="button" class="ghost" id="sgMk">✍️ Người lập ký</button><button type="button" class="ghost" id="sgNh">✍️ Người nhận ký</button><select id="pvLang" aria-label="Ngôn ngữ phiếu"><option value="vi">Tiếng Việt</option><option value="zh">中文</option><option value="both">Song ngữ Việt – 中文</option></select><span>2 liên trên 1 tờ A4 · cắt theo đường gạch</span></div><div class="sheet" id="printArea"></div></div>
 <div class="pv" id="iab" hidden role="dialog" aria-label="Mở bằng trình duyệt" style="z-index:30;display:grid;place-items:center"><div class="paper" style="max-width:420px;margin:auto"><h3 style="margin:0 0 8px">Không in được trong Zalo</h3><p style="margin:0 0 12px">Trình duyệt bên trong Zalo/Facebook không có chức năng in. Bấm dấu <b>⋯</b> ở góc trên bên phải → <b>Mở bằng trình duyệt</b> (Safari hoặc Chrome), rồi mở phiếu và bấm <b>In phiếu</b>.</p><div class="row" style="margin-top:0"><button type="button" id="iabCopy">Chép link</button><button type="button" class="ghost" id="iabClose">Đóng</button></div></div></div>
+<div class="pv" id="sgPad" hidden role="dialog" aria-label="Ký tên" style="z-index:40;display:grid;place-items:center"><div class="paper sgw"><h3 id="sgTitle">Ký tên</h3><canvas id="sgCv" width="1000" height="400"></canvas><div class="hint">Ký bằng ngón tay (hoặc chuột) vào khung trên.</div><label id="sgRemL"><input type="checkbox" id="sgRem"> Nhớ chữ ký này trên máy này để lần sau dùng lại</label><div class="row"><button type="button" id="sgSave">Lưu chữ ký</button><button type="button" class="ghost" id="sgClear">Ký lại</button><button type="button" class="ghost" id="sgMine" hidden>Dùng chữ ký đã nhớ</button><button type="button" class="ghost" id="sgDel" hidden>Xoá chữ ký</button><button type="button" class="ghost" id="sgCancel">Huỷ</button></div></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -347,15 +352,17 @@ var voucher=function(r,which){
    line(L('amt'),LANG==='zh'?r.amt.toLocaleString('vi-VN')+' 越南盾':vnd(r.amt))+
    (LANG!=='zh'?line('Viết bằng chữ',esc(docSo(r.amt)),'i'):'')+(LANG!=='vi'?line('大写金额',cnUpper(r.amt),'i'):'')+
    line(L('att'),trv(r,'note'),'b',L('attE'))+
-   '<div class="vs">'+[['mk',esc(r.by)],[thu?'pT':'pC','']].map(function(s){return '<div><b>'+L(s[0])+'</b><i>'+L('sign')+'</i><div class="nm">'+s[1]+'</div></div>'}).join('')+'</div>'+
+   '<div class="vs">'+[['mk',esc(r.by),'mk'],[thu?'pT':'pC','','nh']].map(function(s){var g=SIG[r.id]&&SIG[r.id][s[2]];return '<div><b>'+L(s[0])+'</b><i>'+L('sign')+'</i><div class="sgb">'+(g?'<img class="sg" src="'+g+'" alt="">':'')+'</div><div class="nm">'+s[1]+'</div></div>'}).join('')+'</div>'+
    '<div class="vf">'+L('got')+c+' ...................................................................................</div></div>'};
-var PID=null;
+var PID=null,SIG={};
 var TR={},trKey=function(r){return r.id+'|'+r.text+'|'+r.note};
 var trv=function(r,f){var v=r[f]||'',t=TR[trKey(r)];if(LANG==='vi'||!v)return esc(v);if(!t)return esc(v)+' <i class="trw" style="color:#888">(đang dịch…)</i>';var z=t[f]||'';if(!z||z===v)return esc(v);return LANG==='zh'?esc(z):esc(v)+' / '+esc(z)};
 var needTr=function(r){if(LANG==='vi'||(trKey(r) in TR)||(!r.text&&!r.note))return;var key=trKey(r);TR[key]=null;
   run('dich',K,[r.text||'',r.note||'']).then(function(a){TR[key]={text:a[0]||'',note:a[1]||''}},function(){TR[key]={text:'',note:''};toast('Không dịch được nội dung, phiếu giữ tiếng Việt.')}).then(function(){if(PID===r.id&&!$('#pv').hidden)renderPrint()})};
-var renderPrint=function(){var r=ROWS.filter(function(x){return x.id===PID})[0];if(r)needTr(r);if(r)$('#printArea').innerHTML=voucher(r,1)+voucher(r,2)};
+var needSig=function(r){if(r.id in SIG)return;SIG[r.id]=null;run('getSig',K,r.id).then(function(o){SIG[r.id]=o||{}},function(){delete SIG[r.id]}).then(function(){if(PID===r.id&&!$('#pv').hidden)renderPrint()})};
+var renderPrint=function(){var r=ROWS.filter(function(x){return x.id===PID})[0];if(r){needTr(r);needSig(r)}if(r)$('#printArea').innerHTML=voucher(r,1)+voucher(r,2)};
 var openPrint=function(id){if(!ROWS.some(function(x){return x.id===id}))return;PID=id;$('#pvLang').value=LANG;renderPrint();
+  var r=ROWS.filter(function(x){return x.id===id})[0];$('#sgNh').textContent='✍️ '+(r.type==='thu'?'Người nộp ký':'Người nhận ký');
   $('#pv').hidden=false;document.body.style.overflow='hidden';$('#pvPrint').focus()};
 $('#pvLang').addEventListener('change',function(e){LANG=e.target.value;store.set('tc-lang',LANG);renderPrint()});
 var closePrint=function(){$('#pv').hidden=true;document.body.style.overflow=''};
@@ -371,6 +378,31 @@ $('#pvPrint').addEventListener('click',function(){
 $('#iabCopy').addEventListener('click',function(){var u=location.href;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){toast('Đã chép link. Mở Safari/Chrome và dán vào.')},function(){prompt('Chép link này, mở bằng Safari/Chrome:',u)})});
 $('#iabClose').addEventListener('click',function(){$('#iab').hidden=true});
 
+/* ký tên bằng tay */
+var SG={role:'',dirty:false,box:null};
+var sgCv=$('#sgCv'),sgX=sgCv.getContext('2d');
+var sgReset=function(){sgX.clearRect(0,0,sgCv.width,sgCv.height);SG.dirty=false;SG.box=null};
+var sgPt=function(e){var b=sgCv.getBoundingClientRect();return [(e.clientX-b.left)*sgCv.width/b.width,(e.clientY-b.top)*sgCv.height/b.height]};
+var sgGrow=function(p){var w=8,b=SG.box;SG.box=b?[Math.min(b[0],p[0]-w),Math.min(b[1],p[1]-w),Math.max(b[2],p[0]+w),Math.max(b[3],p[1]+w)]:[p[0]-w,p[1]-w,p[0]+w,p[1]+w]};
+var sgLast=null;
+sgCv.addEventListener('pointerdown',function(e){e.preventDefault();sgCv.setPointerCapture(e.pointerId);sgLast=sgPt(e);sgGrow(sgLast);sgX.beginPath();sgX.arc(sgLast[0],sgLast[1],2.5,0,7);sgX.fillStyle='#0b2a8a';sgX.fill();SG.dirty=true});
+sgCv.addEventListener('pointermove',function(e){if(!sgLast)return;e.preventDefault();var p=sgPt(e);sgX.strokeStyle='#0b2a8a';sgX.lineWidth=5;sgX.lineCap='round';sgX.lineJoin='round';sgX.beginPath();sgX.moveTo(sgLast[0],sgLast[1]);sgX.lineTo(p[0],p[1]);sgX.stroke();sgLast=p;sgGrow(p)});
+['pointerup','pointercancel','pointerleave'].forEach(function(t){sgCv.addEventListener(t,function(){sgLast=null})});
+var sgExport=function(){var b=SG.box,x=Math.max(0,b[0]),y=Math.max(0,b[1]),w=Math.min(sgCv.width,b[2])-x,h=Math.min(sgCv.height,b[3])-y;
+  for(var mw=600;mw>=200;mw-=100){var k=Math.min(1,mw/w,(mw*0.4)/h),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));c.getContext('2d').drawImage(sgCv,x,y,w,h,0,0,c.width,c.height);var u=c.toDataURL('image/png');if(u.length<40000)return u}
+  return null};
+var sgName=function(role){var r=ROWS.filter(function(x){return x.id===PID})[0];return role==='mk'?'Người lập phiếu':(r&&r.type==='thu'?'Người nộp tiền':'Người nhận tiền')};
+var sgOpen=function(role){if(SIG[PID]===null){toast('Đang tải chữ ký, thử lại sau 1 giây.');return}SG.role=role;sgReset();$('#sgTitle').textContent='Ký tên: '+sgName(role)+' · phiếu '+PID;
+  var mine=role==='mk'&&!!store.get('tc-sig');$('#sgMine').hidden=!mine;$('#sgRemL').hidden=role!=='mk';$('#sgRem').checked=false;$('#sgDel').hidden=!(SIG[PID]&&SIG[PID][role]);$('#sgPad').hidden=false};
+var sgPut=function(data){var id=PID,role=SG.role,b=$('#sgSave');b.disabled=true;
+  return run('setSig',K,id,role,data).then(function(){SIG[id]=SIG[id]||{};if(data)SIG[id][role]=data;else delete SIG[id][role];$('#sgPad').hidden=true;renderPrint();toast(data?'Đã lưu chữ ký.':'Đã xoá chữ ký.')}).catch(function(err){toast(errMsg(err))}).then(function(){b.disabled=false})};
+$('#sgMk').addEventListener('click',function(){sgOpen('mk')});
+$('#sgNh').addEventListener('click',function(){sgOpen('nh')});
+$('#sgClear').addEventListener('click',sgReset);
+$('#sgCancel').addEventListener('click',function(){$('#sgPad').hidden=true});
+$('#sgMine').addEventListener('click',function(){sgPut(store.get('tc-sig'))});
+$('#sgDel').addEventListener('click',function(){sgPut('')});
+$('#sgSave').addEventListener('click',function(){if(!SG.dirty){toast('Hãy ký vào khung trước.');return}var u=sgExport();if(!u){toast('Chữ ký quá phức tạp, hãy ký lại gọn hơn.');return}if(SG.role==='mk'&&$('#sgRem').checked)store.set('tc-sig',u);sgPut(u)});
 var gate=function(m){$('#gateMsg').innerHTML=m};
 (function(cb){var k='';try{k=new URLSearchParams(location.search).get('k')||''}catch(e){}cb({parameter:{k:k}})})(function(loc){
   K=(loc.parameter&&loc.parameter.k)||'';
