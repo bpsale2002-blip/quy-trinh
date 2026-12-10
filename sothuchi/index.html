@@ -339,10 +339,11 @@ var TX={thu:['PHIẾU THU','收款单'],chi:['PHIẾU CHI','付款单'],ms:['M�
   amt:['Số tiền','金额'],att:['Kèm theo','附件'],attE:['chứng từ gốc.','张原始凭证'],mk:['Người lập phiếu','制单人'],pT:['Người nộp tiền','缴款人'],pC:['Người nhận tiền','收款人'],sign:['(Ký, họ tên)','（签名）'],got:['Đã nhận đủ số tiền (viết bằng chữ)','已收足款项（大写）']};
 var L=function(k){var t=TX[k];return LANG==='vi'?t[0]:LANG==='zh'?t[1]:t[0]+' / '+t[1]};
 var cnUpper=function(n){n=Math.round(n||0);if(!n)return '零越南盾整';
-  var D='零壹贰叁肆伍陆柒捌玖',U=['','拾','佰','仟'],B=['','万','亿','万亿'];
+  var D='零一二三四五六七八九',U=['','十','百','千'],B=['','万','亿','万亿'];
   var grp=function(x){var s='',z=false;for(var k=3;k>=0;k--){var dg=Math.floor(x/Math.pow(10,k))%10;if(!dg){z=!!s}else{if(z)s+='零';s+=D[dg]+U[k];z=false}}return s};
   var g=[],m=n;while(m>0){g.push(m%10000);m=Math.floor(m/10000)}
   var out='',gap=false;for(var i=g.length-1;i>=0;i--){if(!g[i]){if(out)gap=true;continue}if(out&&(gap||g[i]<1000))out+='零';out+=grp(g[i])+B[i];gap=false}
+  if(out.indexOf('一十')===0)out=out.slice(1);
   return out+'越南盾整'};
 var voucher=function(r,which){
   var thu=r.type==='thu',d=r.date.split('-'),c=LANG==='zh'?'：':':',T=thu?TX.thu:TX.chi;
@@ -353,7 +354,7 @@ var voucher=function(r,which){
    '<div class="no">'+L('so')+c+' <b>'+esc(r.id)+'</b><br>'+L('no')+c+' '+(thu?'111':'..........')+'<br>'+L('co')+c+' '+(thu?'..........':'111')+'</div></div>'+
    line(L(thu?'whoT':'whoC'),esc(r.who))+line(L('addr'),'')+line(L(thu?'whyT':'whyC'),trv(r,'text'))+
    line(L('amt'),LANG==='zh'?r.amt.toLocaleString('vi-VN')+' 越南盾':vnd(r.amt))+
-   (LANG!=='zh'?line('Viết bằng chữ',esc(docSo(r.amt)),'i'):'')+(LANG!=='vi'?line('大写金额',cnUpper(r.amt),'i'):'')+
+   (LANG!=='zh'?line('Viết bằng chữ',esc(docSo(r.amt)),'i'):'')+(LANG!=='vi'?line('金额（中文）',cnUpper(r.amt),'i'):'')+
    line(L('att'),trv(r,'note'),'b',L('attE'))+
    '<div class="vs">'+[['mk',esc(r.by),'mk'],[thu?'pT':'pC','','nh']].map(function(s){var g=SIG[r.id]&&SIG[r.id][s[2]];return '<div><b>'+L(s[0])+'</b><i>'+L('sign')+'</i><div class="sgb">'+(g?'<img class="sg" src="'+g+'" alt="">':'')+'</div><div class="nm">'+s[1]+'</div></div>'}).join('')+'</div>'+
    '<div class="vf">'+L('got')+c+' ...................................................................................</div></div>'};
