@@ -115,7 +115,10 @@ td.in{color:var(--in)}td.out{color:var(--out)}
 .sgw .row{margin-top:10px}.sgw label{display:flex;gap:8px;align-items:center;font-size:14px;margin-top:10px}.sgw label input{width:auto;min-height:0}
 .vf{margin-top:2mm;font-size:12.5px}
 @media (max-width:560px){.sheet{padding:4mm;font-size:12px}.vs{font-size:10.5px}.vt h2{font-size:18px}}
-@page{size:A4;margin:8mm}
+@page{size:A5 landscape;margin:7mm}
+.sheet.dl{position:absolute;left:-10000px;top:0;width:210mm;padding:7mm;margin:0;border-radius:0;font-size:13.5px;line-height:1.38}
+.sheet.dl .vs{font-size:12.5px}.sheet.dl .vt h2{font-size:22px}.sheet.dl .vs .sgb{height:16mm}.sheet.dl .trw{display:none}
+#pvDl.ready{background:var(--in);color:#fff;border-color:var(--in)}
 @media print{
  body{background:#fff}
  body>*:not(#pv){display:none!important}
@@ -127,7 +130,7 @@ td.in{color:var(--in)}td.out{color:var(--out)}
  .sheet{line-height:1.38}
  .vc{break-inside:avoid;page-break-inside:avoid}
  .vc+.vc{margin-top:3mm;padding-top:5mm}
- .vs .sgb{height:11mm}
+ .vs .sgb{height:16mm}
  .vc:last-child{padding-bottom:0}
 }
 </style>
@@ -199,7 +202,7 @@ td.in{color:var(--in)}td.out{color:var(--out)}
     <p class="foot"><a id="sheetLink" href="#" target="_blank" rel="noopener">Mở file Google Sheet</a> · dữ liệu lưu tự động</p>
   </div>
 </main>
-<div class="pv" id="pv" hidden role="dialog" aria-label="Xem trước phiếu"><div class="pvbar"><button type="button" id="pvPrint">In phiếu</button><button type="button" class="ghost" id="pvClose">Đóng</button><button type="button" class="ghost" id="sgMk">✍️ Người lập ký</button><button type="button" class="ghost" id="sgNh">✍️ Người nhận ký</button><select id="pvLang" aria-label="Ngôn ngữ phiếu"><option value="vi">Tiếng Việt</option><option value="zh">中文</option><option value="both">Song ngữ Việt – 中文</option></select><span>2 liên trên 1 tờ A4 · cắt theo đường gạch</span></div><div class="sheet" id="printArea"></div></div>
+<div class="pv" id="pv" hidden role="dialog" aria-label="Xem trước phiếu"><div class="pvbar"><button type="button" id="pvPrint">In phiếu</button><button type="button" class="ghost" id="pvDl">⬇️ Tải phiếu (PDF)</button><button type="button" class="ghost" id="pvClose">Đóng</button><button type="button" class="ghost" id="sgMk">✍️ Người lập ký</button><button type="button" class="ghost" id="sgNh">✍️ Người nhận ký</button><select id="pvLang" aria-label="Ngôn ngữ phiếu"><option value="vi">Tiếng Việt</option><option value="zh">中文</option><option value="both">Song ngữ Việt – 中文</option></select><span>1 phiếu · khổ A5 ngang (khi in chọn giấy A5)</span></div><div class="sheet" id="printArea"></div></div>
 <div class="pv" id="iab" hidden role="dialog" aria-label="Mở bằng trình duyệt" style="z-index:30;display:grid;place-items:center"><div class="paper" style="max-width:420px;margin:auto"><h3 style="margin:0 0 8px">Không in được trong Zalo</h3><p style="margin:0 0 12px">Trình duyệt bên trong Zalo/Facebook không có chức năng in. Bấm dấu <b>⋯</b> ở góc trên bên phải → <b>Mở bằng trình duyệt</b> (Safari hoặc Chrome), rồi mở phiếu và bấm <b>In phiếu</b>.</p><div class="row" style="margin-top:0"><button type="button" id="iabCopy">Chép link</button><button type="button" class="ghost" id="iabClose">Đóng</button></div></div></div>
 <div class="pv" id="sgPad" hidden role="dialog" aria-label="Ký tên" style="z-index:40;display:grid;place-items:center"><div class="paper sgw"><h3 id="sgTitle">Ký tên</h3><canvas id="sgCv" width="1000" height="400"></canvas><div class="hint">Ký bằng ngón tay (hoặc chuột) vào khung trên.</div><label id="sgRemL"><input type="checkbox" id="sgRem"> Nhớ chữ ký này trên máy này để lần sau dùng lại</label><div class="row"><button type="button" id="sgSave">Lưu chữ ký</button><button type="button" class="ghost" id="sgClear">Ký lại</button><button type="button" class="ghost" id="sgMine" hidden>Dùng chữ ký đã nhớ</button><button type="button" class="ghost" id="sgDel" hidden>Xoá chữ ký</button><button type="button" class="ghost" id="sgCancel">Huỷ</button></div></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -345,7 +348,7 @@ var voucher=function(r,which){
   var thu=r.type==='thu',d=r.date.split('-'),c=LANG==='zh'?'：':':',T=thu?TX.thu:TX.chi;
   var dvi='Ngày '+d[2]+' tháng '+d[1]+' năm '+d[0],dzh=d[0]+'年'+d[1]+'月'+d[2]+'日';
   var line=function(lbl,val,tag,end){return '<div class="vl"><span>'+lbl+c+'</span><'+(tag||'b')+'>'+val+'</'+(tag||'b')+'>'+(end?'<span>'+end+'</span>':'')+'</div>'};
-  return '<div class="vc"><div class="vh"><div><b>'+esc(CO.ten)+'</b><br>'+esc(CO.diaChi)+'</div><div class="ms"><b>'+L('ms')+' '+(thu?'01':'02')+' - TT</b><br><i>'+L(which===1?'l1':thu?'l2t':'l2c')+'</i></div></div>'+
+  return '<div class="vc"><div class="vh"><div><b>'+esc(CO.ten)+'</b><br>'+esc(CO.diaChi)+'</div><div class="ms"><b>'+L('ms')+' '+(thu?'01':'02')+' - TT</b>'+(which?'<br><i>'+L(which===1?'l1':thu?'l2t':'l2c')+'</i>':'')+'</div></div>'+
    '<div class="vt"><div></div><div><h2>'+(LANG==='zh'?T[1]:T[0])+'</h2>'+(LANG==='both'?'<div class="zt">'+T[1]+'</div>':'')+'<div class="dt">'+(LANG==='vi'?dvi:LANG==='zh'?dzh:dvi+'<br>'+dzh)+'</div></div>'+
    '<div class="no">'+L('so')+c+' <b>'+esc(r.id)+'</b><br>'+L('no')+c+' '+(thu?'111':'..........')+'<br>'+L('co')+c+' '+(thu?'..........':'111')+'</div></div>'+
    line(L(thu?'whoT':'whoC'),esc(r.who))+line(L('addr'),'')+line(L(thu?'whyT':'whyC'),trv(r,'text'))+
@@ -360,7 +363,7 @@ var trv=function(r,f){var v=r[f]||'',t=TR[trKey(r)];if(LANG==='vi'||!v)return es
 var needTr=function(r){if(LANG==='vi'||(trKey(r) in TR)||(!r.text&&!r.note))return;var key=trKey(r);TR[key]=null;
   run('dich',K,[r.text||'',r.note||'']).then(function(a){TR[key]={text:a[0]||'',note:a[1]||''}},function(){TR[key]={text:'',note:''};toast('Không dịch được nội dung, phiếu giữ tiếng Việt.')}).then(function(){if(PID===r.id&&!$('#pv').hidden)renderPrint()})};
 var needSig=function(r){if(r.id in SIG)return;SIG[r.id]=null;run('getSig',K,r.id).then(function(o){SIG[r.id]=o||{}},function(){delete SIG[r.id]}).then(function(){if(PID===r.id&&!$('#pv').hidden)renderPrint()})};
-var renderPrint=function(){var r=ROWS.filter(function(x){return x.id===PID})[0];if(r){needTr(r);needSig(r)}if(r)$('#printArea').innerHTML=voucher(r,1)+voucher(r,2)};
+var renderPrint=function(){var r=ROWS.filter(function(x){return x.id===PID})[0];if(typeof DLF!=='undefined'&&DLF){DLF=null;dlBtn('⬇️ Tải phiếu (PDF)')}if(r){needTr(r);needSig(r)}if(r)$('#printArea').innerHTML=voucher(r,0)};
 var openPrint=function(id){if(!ROWS.some(function(x){return x.id===id}))return;PID=id;$('#pvLang').value=LANG;renderPrint();
   var r=ROWS.filter(function(x){return x.id===id})[0];$('#sgNh').textContent='✍️ '+(r.type==='thu'?'Người nộp ký':'Người nhận ký');
   $('#pv').hidden=false;document.body.style.overflow='hidden';$('#pvPrint').focus()};
@@ -403,6 +406,25 @@ $('#sgCancel').addEventListener('click',function(){$('#sgPad').hidden=true});
 $('#sgMine').addEventListener('click',function(){sgPut(store.get('tc-sig'))});
 $('#sgDel').addEventListener('click',function(){sgPut('')});
 $('#sgSave').addEventListener('click',function(){if(!SG.dirty){toast('Hãy ký vào khung trước.');return}var u=sgExport();if(!u){toast('Chữ ký quá phức tạp, hãy ký lại gọn hơn.');return}if(SG.role==='mk'&&$('#sgRem').checked)store.set('tc-sig',u);sgPut(u)});
+/* tải phiếu PDF khổ A5 ngang */
+var loadJs=function(u){return new Promise(function(ok,no){var x=document.createElement('script');x.src=u;x.onload=ok;x.onerror=function(){no(new Error('Không tải được thư viện, kiểm tra mạng rồi thử lại.'))};document.head.appendChild(x)})};
+var LIBS=null,libs=function(){if(!LIBS)LIBS=Promise.all([window.html2canvas?1:loadJs('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'),window.jspdf?1:loadJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')]).catch(function(e){LIBS=null;throw e});return LIBS};
+var DLF=null,canShareFile=function(f){try{return !!(navigator.canShare&&navigator.canShare({files:[f]}))}catch(e){return false}};
+var dlBtn=function(t,ready){var b=$('#pvDl');b.textContent=t;b.classList.toggle('ready',!!ready)};
+var saveFile=function(f){if(canShareFile(f))return navigator.share({files:[f],title:f.name}).catch(function(e){if(e&&e.name!=='AbortError')dlLink(f)});dlLink(f);return Promise.resolve()};
+var dlLink=function(f){var u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},60000)};
+var waitTr=function(){return new Promise(function(ok){var n=0,t=setInterval(function(){if((!trPending()&&SIG[PID]!==null)||++n>40){clearInterval(t);ok()}},150)})};
+var makePdf=function(){var r=ROWS.filter(function(x){return x.id===PID})[0];if(!r)return Promise.reject(new Error('Không tìm thấy phiếu.'));
+  return libs().then(waitTr).then(function(){var d=document.createElement('div');d.className='sheet dl';d.innerHTML=voucher(r,0);document.body.appendChild(d);
+    return (document.fonts&&document.fonts.ready||Promise.resolve()).then(function(){return html2canvas(d,{scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false})}).then(function(c){d.remove();
+      var J=window.jspdf.jsPDF,pdf=new J({orientation:'landscape',unit:'mm',format:'a5'}),W=210,H=148,w=W,h=c.height*W/c.width;if(h>H){h=H;w=c.width*H/c.height}
+      pdf.addImage(c.toDataURL('image/jpeg',0.92),'JPEG',(W-w)/2,0,w,h);
+      return new File([pdf.output('blob')],'Phieu-'+(r.type==='thu'?'thu':'chi')+'-'+r.id+'.pdf',{type:'application/pdf'})},function(e){d.remove();throw e})})};
+$('#pvDl').addEventListener('click',function(){var b=$('#pvDl');
+  if(DLF&&DLF.id===PID){var f=DLF.f;DLF=null;dlBtn('⬇️ Tải phiếu (PDF)');saveFile(f);return}
+  if(b.disabled)return;b.disabled=true;dlBtn('⏳ Đang tạo PDF…');
+  makePdf().then(function(f){if(canShareFile(f)){DLF={id:PID,f:f};dlBtn('📥 Bấm để lưu PDF',true);toast('Đã tạo xong, bấm nút xanh để lưu / in.')}else{dlBtn('⬇️ Tải phiếu (PDF)');dlLink(f);toast('Đã tải '+f.name)}})
+    .catch(function(e){dlBtn('⬇️ Tải phiếu (PDF)');toast(errMsg(e))}).then(function(){b.disabled=false})});
 var gate=function(m){$('#gateMsg').innerHTML=m};
 (function(cb){var k='';try{k=new URLSearchParams(location.search).get('k')||''}catch(e){}cb({parameter:{k:k}})})(function(loc){
   K=(loc.parameter&&loc.parameter.k)||'';
