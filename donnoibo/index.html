@@ -220,7 +220,7 @@ var empSync=function(){var v=$('#emp').value,o=v===OTHER,nv=STAFF.filter(functio
   $('#name').hidden=!o;$('#dept').disabled=!!nv;if(nv){$('#dept').value=nv.dept;$('#deptHint').textContent='Tự điền theo danh sách nhân viên.'}else $('#deptHint').textContent=''};
 var empFill=function(){var cur=$('#emp').value||store.get('vt-emp'),groups={},order=[];
   STAFF.forEach(function(x){if(!groups[x.dept]){groups[x.dept]=[];order.push(x.dept)}groups[x.dept].push(x)});
-  $('#emp').innerHTML='<option value="">— Chọn tên của bạn —</option>'+order.map(function(d){return '<optgroup label="'+esc(d)+'">'+groups[d].map(function(x){return '<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>'}).join('')+'</optgroup>'}).join('')+'<option value="'+OTHER+'">Không có tên trong danh sách</option>';
+  $('#emp').innerHTML='<option value="">— Chọn tên của bạn —</option>'+order.map(function(d){return '<optgroup label="'+esc(d)+'">'+groups[d].map(function(x){return '<option value="'+esc(x.id)+'">'+esc(x.id+' · '+x.name)+'</option>'}).join('')+'</optgroup>'}).join('')+'<option value="'+OTHER+'">Không có tên trong danh sách</option>';
   if(cur&&(cur===OTHER||STAFF.some(function(x){return x.id===cur})))$('#emp').value=cur;else if(!STAFF.length)$('#emp').value=OTHER;empSync()};
 $('#emp').addEventListener('change',empSync);
 if(STAFF.length)empFill();
@@ -254,7 +254,7 @@ $('#form').addEventListener('submit',function(e){e.preventDefault();
 /* card */
 var REC={};
 var card=function(r,admin){REC[r.id]=r;
-  var rows=[['Mã đơn',r.id],['Chi tiết',r.summary],[r.type==='idea'?'Nội dung':'Lý do',r.reason]];
+  var rows=[['Mã đơn',r.id],['Mã NV',r.emp],['Chi tiết',r.summary],[r.type==='idea'?'Nội dung':'Lý do',r.reason]];
   if(admin)rows.splice(1,0,['SĐT',r.phone]);
   var dl=rows.filter(function(x){return x[1]}).map(function(x){return '<dt>'+esc(x[0])+'</dt><dd>'+esc(x[1])+'</dd>'}).join('');
   var st=stage(r),fin=r.status&&r.status!=='Chờ duyệt';
@@ -276,7 +276,7 @@ var wrapLines=function(g,t,w){var out=[];String(t==null?'':t).split('\n').forEac
   words.forEach(function(wd){var test=line?line+' '+wd:wd;if(g.measureText(test).width>w&&line){out.push(line);line=wd}else line=test});out.push(line)});return out};
 var drawShot=function(r){
   var W=1080,P=64,F='"Be Vietnam Pro",system-ui,sans-serif',c=document.createElement('canvas'),g=c.getContext('2d');
-  var rows=[['Mã đơn',r.id],['Người gửi',r.name],['Bộ phận',r.dept],['Gửi lúc',r.at+(r.urgent?'  ·  GẤP':'')],['Chi tiết',r.summary],[r.type==='idea'?'Nội dung':'Lý do',r.reason]].filter(function(x){return x[1]});
+  var rows=[['Mã đơn',r.id],['Người gửi',r.name+(r.emp?'  ·  '+r.emp:'')],['Bộ phận',r.dept],['Gửi lúc',r.at+(r.urgent?'  ·  GẤP':'')],['Chi tiết',r.summary],[r.type==='idea'?'Nội dung':'Lý do',r.reason]].filter(function(x){return x[1]});
   var reply=[l1Txt(r)?'QL bộ phận – '+l1Txt(r):'',hrTxt(r)?'Nhân sự – '+hrTxt(r):''].filter(Boolean).join('\n');
   var layout=function(draw){var y=0;
     if(draw){g.fillStyle='#1456d6';g.fillRect(0,0,W,190);g.fillStyle='rgba(255,255,255,.85)';g.font='600 28px '+F;g.fillText('CÔNG TY TNHH VIỆT THẮNG · ĐƠN NỘI BỘ',P,70);
