@@ -164,11 +164,11 @@ footer{text-align:center;font-size:13px;color:var(--mute);padding:0 16px 30px}
   </section>
 
   <section class="paper view" id="v-ql" hidden>
-    <div class="slip-h"><b>QUẢN LÝ DUYỆT ĐƠN</b><span>Chỉ mở được bằng link quản lý riêng</span></div>
+    <div class="slip-h"><b id="qlTitle">QUẢN LÝ DUYỆT ĐƠN</b><span id="qlSub">Chỉ mở được bằng link quản lý riêng</span></div>
     <div class="f" style="margin-bottom:14px"><label for="who">Tên người duyệt (nhân viên sẽ thấy)</label><input id="who" placeholder="VD: Chị Như"></div>
     <div class="stats" id="stats"></div>
     <div class="bar">
-      <select id="fStatus"><option value="">Tất cả</option><option>Chờ duyệt</option><option>Đã duyệt</option><option>Từ chối</option></select>
+      <select id="fStatus"><option value="">Tất cả</option><option>Chờ QL bộ phận</option><option>Chờ nhân sự duyệt</option><option>Đã duyệt</option><option>Từ chối</option></select>
       <select id="fType"><option value="">Mọi loại đơn</option><option value="leave">Đơn xin nghỉ phép</option><option value="checkin">Quên chấm công</option><option value="advance">Ứng lương</option><option value="purchase">Mua vật dụng</option><option value="idea">Đề xuất</option></select>
       <input id="fQ" type="search" placeholder="Tìm tên, bộ phận, mã…">
       <button class="ghost" id="reload" type="button">Tải lại</button>
@@ -190,7 +190,11 @@ var store={get:function(k){try{return localStorage.getItem(k)||''}catch(e){retur
 var toast=function(m){var t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.k);toast.k=setTimeout(function(){t.classList.remove('on')},3000)};
 var vnd=function(n){return Number(n||0).toLocaleString('vi-VN')+'đ'};
 var dmy=function(s){return s?s.split('-').reverse().join('/'):''};
-var CLS={'Chờ duyệt':'s-pending','Đã duyệt':'s-approved','Từ chối':'s-rejected'};
+var CLS={'Chờ duyệt':'s-pending','Chờ QL bộ phận':'s-pending','Chờ nhân sự duyệt':'s-pending','Đã duyệt':'s-approved','Từ chối':'s-rejected'};
+var SHORT={'Chờ QL bộ phận':'Chờ QL duyệt','Chờ nhân sự duyệt':'Chờ nhân sự'};var stamp=function(r){var t=stage(r);return SHORT[t]||t};
+var stage=function(r){return r.status&&r.status!=='Chờ duyệt'?r.status:(r.l1?'Chờ nhân sự duyệt':'Chờ QL bộ phận')};
+var l1Txt=function(r){return r.l1?((r.l1by||'QL bộ phận')+(r.l1at?' · '+r.l1at:'')+': '+r.l1+(r.l1note?' – '+r.l1note:'')):''};
+var hrTxt=function(r){var d=r.status&&r.status!=='Chờ duyệt';return (d||r.note)?((r.by||'Nhân sự')+(r.decidedAt?' · '+r.decidedAt:'')+': '+(r.note||(r.status==='Đã duyệt'?'Đồng ý.':r.status==='Từ chối'?'Không đồng ý.':''))):''};
 $('#today').textContent='Ngày '+new Date().toLocaleDateString('vi-VN');
 
 /* tabs */
@@ -240,22 +244,27 @@ var card=function(r,admin){REC[r.id]=r;
   var rows=[['Mã đơn',r.id],['Chi tiết',r.summary],[r.type==='idea'?'Nội dung':'Lý do',r.reason]];
   if(admin)rows.splice(1,0,['SĐT',r.phone]);
   var dl=rows.filter(function(x){return x[1]}).map(function(x){return '<dt>'+esc(x[0])+'</dt><dd>'+esc(x[1])+'</dd>'}).join('');
-  var reply=(r.note||r.status!=='Chờ duyệt')?'<div class="reply"><b>'+esc(r.by||'Quản lý')+(r.decidedAt?' · '+esc(r.decidedAt):'')+':</b> '+esc(r.note||(r.status==='Đã duyệt'?'Đồng ý.':r.status==='Từ chối'?'Không đồng ý.':''))+'</div>':'';
-  var act=admin?'<div class="act" style="display:block"><textarea placeholder="Ghi chú phản hồi cho nhân viên (không bắt buộc)" data-note="'+esc(r.id)+'">'+esc(r.note)+'</textarea><div class="act">'+
+  var st=stage(r),fin=r.status&&r.status!=='Chờ duyệt';
+  var reply=(r.l1?'<div class="reply"><b>1. Quản lý bộ phận – '+esc((r.l1by||'')+(r.l1at?' · '+r.l1at:''))+':</b> '+esc(r.l1+(r.l1note?' – '+r.l1note:''))+'</div>':'')+
+    ((fin||r.note)?'<div class="reply"><b>'+(r.l1?'2. ':'')+'Nhân sự – '+esc((r.by||'')+(r.decidedAt?' · '+r.decidedAt:''))+':</b> '+esc(r.note||(r.status==='Đã duyệt'?'Đồng ý.':r.status==='Từ chối'?'Không đồng ý.':''))+'</div>':'');
+  var act='';
+  if(admin&&A.role==='dept')act=fin?'<div class="hint" style="margin-top:8px">Nhân sự đã chốt đơn này.</div>':'<div class="act" style="display:block"><textarea placeholder="Ý kiến của quản lý bộ phận (không bắt buộc)" data-note="'+esc(r.id)+'">'+esc(r.l1note)+'</textarea><div class="act">'+
+    '<button class="ok" data-dec="Đồng ý" data-id="'+esc(r.id)+'">Đồng ý</button><button class="no" data-dec="Không đồng ý" data-id="'+esc(r.id)+'">Không đồng ý</button>'+
+    (r.l1?'<button class="ghost" data-dec="" data-id="'+esc(r.id)+'">Đưa về chờ</button>':'')+'</div><div class="hint">Sau khi bạn cho ý kiến, đơn chuyển lên Nhân sự duyệt cuối.</div></div>';
+  if(admin&&A.role==='hr')act='<div class="act" style="display:block">'+(r.l1?'':'<div class="hint" style="color:#c23131">Quản lý bộ phận chưa cho ý kiến.</div>')+'<textarea placeholder="Ghi chú phản hồi cho nhân viên (không bắt buộc)" data-note="'+esc(r.id)+'">'+esc(r.note)+'</textarea><div class="act">'+
     '<button class="ok" data-dec="Đã duyệt" data-id="'+esc(r.id)+'">Duyệt</button><button class="no" data-dec="Từ chối" data-id="'+esc(r.id)+'">Từ chối</button>'+
-    (r.status!=='Chờ duyệt'?'<button class="ghost" data-dec="Chờ duyệt" data-id="'+esc(r.id)+'">Đưa về chờ duyệt</button>':'')+'</div></div>':'';
-  return '<article class="card"><span class="stamp '+(CLS[r.status]||'s-pending')+'">'+esc(r.status.toUpperCase())+'</span><h3>'+esc(r.typeName)+(r.type==='idea'&&r.f&&r.f.title?': '+esc(r.f.title):'')+'</h3>'+
+    (fin?'<button class="ghost" data-dec="Chờ duyệt" data-id="'+esc(r.id)+'">Đưa về chờ duyệt</button>':'')+'</div></div>';
+  return '<article class="card"><span class="stamp '+(CLS[st]||'s-pending')+'">'+esc(stamp(r).toUpperCase())+'</span><h3>'+esc(r.typeName)+(r.type==='idea'&&r.f&&r.f.title?': '+esc(r.f.title):'')+'</h3>'+
     '<div class="meta">'+esc(r.name)+' · '+esc(r.dept)+' · '+esc(r.at)+(r.urgent?' · <span class="hot">GẤP</span>':'')+'</div><dl>'+dl+'</dl>'+reply+'<button type="button" class="ghost snap" data-snap="'+esc(r.id)+'">📷 Lưu hình đơn</button>'+act+'</article>'};
 
 /* ===== lưu hình đơn ===== */
-var SC={'Chờ duyệt':'#ea6a0c','Đã duyệt':'#14804a','Từ chối':'#c23131'};
+var SC={'Chờ QL bộ phận':'#ea6a0c','Chờ nhân sự duyệt':'#ea6a0c','Đã duyệt':'#14804a','Từ chối':'#c23131'};
 var wrapLines=function(g,t,w){var out=[];String(t==null?'':t).split('\n').forEach(function(par){var words=par.split(' '),line='';
   words.forEach(function(wd){var test=line?line+' '+wd:wd;if(g.measureText(test).width>w&&line){out.push(line);line=wd}else line=test});out.push(line)});return out};
 var drawShot=function(r){
   var W=1080,P=64,F='"Be Vietnam Pro",system-ui,sans-serif',c=document.createElement('canvas'),g=c.getContext('2d');
   var rows=[['Mã đơn',r.id],['Người gửi',r.name],['Bộ phận',r.dept],['Gửi lúc',r.at+(r.urgent?'  ·  GẤP':'')],['Chi tiết',r.summary],[r.type==='idea'?'Nội dung':'Lý do',r.reason]].filter(function(x){return x[1]});
-  var decided=r.status!=='Chờ duyệt';
-  var reply=decided||r.note?((r.by||'Quản lý')+(r.decidedAt?' · '+r.decidedAt:'')+': '+(r.note||(r.status==='Đã duyệt'?'Đồng ý.':r.status==='Từ chối'?'Không đồng ý.':''))):'';
+  var reply=[l1Txt(r)?'QL bộ phận – '+l1Txt(r):'',hrTxt(r)?'Nhân sự – '+hrTxt(r):''].filter(Boolean).join('\n');
   var layout=function(draw){var y=0;
     if(draw){g.fillStyle='#1456d6';g.fillRect(0,0,W,190);g.fillStyle='rgba(255,255,255,.85)';g.font='600 28px '+F;g.fillText('CÔNG TY TNHH VIỆT THẮNG · ĐƠN NỘI BỘ',P,70);
       g.fillStyle='#fff';g.font='800 54px '+F;g.fillText(String(r.typeName||'').toUpperCase(),P,140)}
@@ -269,7 +278,7 @@ var drawShot=function(r){
     return y+50};
   g.font='600 36px '+F;var H=layout(false);c.width=W;c.height=H;g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);layout(true);
   /* con dấu trạng thái */
-  var col=SC[r.status]||'#ea6a0c',txt=String(r.status||'').toUpperCase();g.save();g.translate(W-P-170,250);g.rotate(-0.07);g.font='800 40px '+F;
+  var col=SC[stage(r)]||'#ea6a0c',txt=stamp(r).toUpperCase();g.save();g.translate(W-P-170,250);g.rotate(-0.07);g.font='800 40px '+F;
   var tw=g.measureText(txt).width;g.strokeStyle=col;g.lineWidth=6;g.strokeRect(-tw/2-22,-42,tw+44,64);g.fillStyle=col;g.textAlign='center';g.fillText(txt,0,4);g.restore();
   return c};
 var SHOT=null;
@@ -294,30 +303,35 @@ $('#look').addEventListener('submit',function(e){e.preventDefault();var c=$('#lk
    .catch(function(x){$('#mineList').innerHTML='<div class="empty">'+esc(errMsg(x))+'</div>'}).then(function(){$('#lkBtn').disabled=false})});
 
 /* quản lý: chỉ hiện với tài khoản chủ app */
-var A={who:store.get('vt-who'),list:[]};
+var A={who:store.get('vt-who'),list:[],role:'',group:''};
 $('#who').value=A.who;$('#who').addEventListener('change',function(){A.who=$('#who').value.trim();store.set('vt-who',A.who)});
 var renderAdmin=function(){var fs=$('#fStatus').value,ft=$('#fType').value,fq=$('#fQ').value.trim().toLowerCase(),m=mo().split('-').reverse().join('/');
-  var pend=A.list.filter(function(r){return r.status==='Chờ duyệt'});
+  var mine=A.role==='dept'?'Chờ QL bộ phận':'Chờ nhân sự duyệt',pend=A.list.filter(function(r){return stage(r)===mine});
   var off=A.list.filter(function(r){return r.type==='leave'&&r.status==='Đã duyệt'&&r.month===m}).reduce(function(s,r){return s+r.days},0);
   var adv=A.list.filter(function(r){return r.type==='advance'&&r.status==='Đã duyệt'&&r.month===m}).reduce(function(s,r){return s+r.amount},0);
-  $('#stats').innerHTML='<div><b>'+pend.length+'</b><span>đơn chờ duyệt</span></div><div><b>'+String(off).replace('.',',')+'</b><span>ngày nghỉ đã duyệt tháng này</span></div><div><b style="font-size:clamp(16px,4vw,22px)">'+vnd(adv)+'</b><span>ứng lương trừ tháng này</span></div>';
+  $('#stats').innerHTML='<div><b>'+pend.length+'</b><span>đơn '+(A.role==='dept'?'chờ bạn duyệt':'chờ nhân sự duyệt')+'</span></div><div><b>'+String(off).replace('.',',')+'</b><span>ngày nghỉ đã duyệt tháng này</span></div><div><b style="font-size:clamp(16px,4vw,22px)">'+vnd(adv)+'</b><span>ứng lương trừ tháng này</span></div>';
   $('#nPend').hidden=!pend.length;$('#nPend').textContent=pend.length;
-  var l=A.list.filter(function(r){return(!fs||r.status===fs)&&(!ft||r.type===ft)&&(!fq||(r.name+' '+r.dept+' '+r.id+' '+r.summary).toLowerCase().indexOf(fq)>=0)});
-  if(fs==='Chờ duyệt')l.sort(function(a,b){return(b.urgent-a.urgent)});else if(!fs)l.sort(function(a,b){return (b.status==='Chờ duyệt')-(a.status==='Chờ duyệt')});
+  var l=A.list.filter(function(r){return(!fs||stage(r)===fs)&&(!ft||r.type===ft)&&(!fq||(r.name+' '+r.dept+' '+r.id+' '+r.summary).toLowerCase().indexOf(fq)>=0)});
+  if(fs===mine)l.sort(function(a,b){return(b.urgent-a.urgent)});else if(!fs)l.sort(function(a,b){return (stage(b)===mine)-(stage(a)===mine)});
   $('#adminList').innerHTML=l.length?l.map(function(r){return card(r,true)}).join(''):'<div class="empty">Không có đơn nào khớp bộ lọc.</div>'};
 var loadAdmin=function(){$('#adminList').innerHTML='<div class="empty">Đang tải…</div>';
   return run('adminList',K).then(function(l){A.list=l;renderAdmin()}).catch(function(x){$('#adminList').innerHTML='<div class="empty">'+esc(errMsg(x))+'</div>'})};
 var K='';try{localStorage.removeItem('vt-ql')}catch(e){}
-var startAdmin=function(fromLink){if(!K)return;run('whoAmI',K).then(function(r){if(r&&r.admin){$('#tabQl').hidden=false;if(fromLink)show('ql');loadAdmin()}else{try{localStorage.removeItem('vt-ql')}catch(e){}}}).catch(function(){})};
+var startAdmin=function(fromLink){if(!K)return;run('whoAmI',K).then(function(r){if(r&&r.admin){A.role=r.role||'hr';A.group=r.group||'';
+    if(A.role==='dept'){$('#qlTitle').textContent='QUẢN LÝ '+A.group.toUpperCase()+' · DUYỆT CẤP 1';$('#qlSub').textContent='Đơn của '+(r.depts||[]).join(', ')+' · sau đó Nhân sự duyệt cuối';$('#who').placeholder='VD: Anh Hùng – QL '+A.group}
+    else{$('#qlTitle').textContent='NHÂN SỰ · DUYỆT CUỐI';$('#qlSub').textContent='Quản lý bộ phận cho ý kiến trước, Nhân sự chốt'}
+    $('#fStatus').value=A.role==='dept'?'Chờ QL bộ phận':'';$('#tabQl').hidden=false;if(fromLink)show('ql');loadAdmin()}else{try{localStorage.removeItem('vt-ql')}catch(e){}}}).catch(function(){})};
 (function(){var q='';try{q=new URLSearchParams(location.search).get('ql')||''}catch(e){}if(q)K=q;startAdmin(!!q)})();
 ['#fStatus','#fType'].forEach(function(s){$(s).addEventListener('change',renderAdmin)});$('#fQ').addEventListener('input',renderAdmin);
 $('#reload').addEventListener('click',loadAdmin);
 document.addEventListener('click',function(e){var b=e.target.closest('button[data-dec]');if(!b)return;var id=b.dataset.id,st=b.dataset.dec;
   var ta=$$('textarea[data-note]').filter(function(t){return t.dataset.note===id})[0],note=ta?ta.value.trim():'';
   var bs=$$('button[data-dec]').filter(function(x){return x.dataset.id===id});bs.forEach(function(x){x.disabled=true});
-  run('decide',K,id,st,note,A.who||'Quản lý').then(function(r){var o=A.list.filter(function(x){return x.id===id})[0];
-    if(o){o.status=st;o.note=note;o.by=A.who||'Quản lý';o.decidedAt=r&&r.at||''}
-    renderAdmin();toast(st==='Đã duyệt'?'Đã duyệt đơn '+id:st==='Từ chối'?'Đã từ chối đơn '+id:'Đã đưa đơn về chờ duyệt')})
+  var by=A.who||(A.role==='dept'?'QL '+A.group:'Nhân sự');
+  run('decide',K,id,st,note,by).then(function(r){var o=A.list.filter(function(x){return x.id===id})[0];
+    if(o&&A.role==='dept'){o.l1=st;o.l1note=st?note:'';o.l1by=st?by:'';o.l1at=r&&r.at||''}
+    else if(o){o.status=st;o.note=note;o.by=by;o.decidedAt=r&&r.at||''}
+    renderAdmin();toast(A.role==='dept'?(st?'Đã ghi ý kiến "'+st+'", đơn chuyển lên Nhân sự':'Đã đưa đơn về chờ'):st==='Đã duyệt'?'Đã duyệt đơn '+id:st==='Từ chối'?'Đã từ chối đơn '+id:'Đã đưa đơn về chờ duyệt')})
    .catch(function(x){toast('Chưa lưu được: '+errMsg(x));bs.forEach(function(x){x.disabled=false})})});
 })();
 </script>
