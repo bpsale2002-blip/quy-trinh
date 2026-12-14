@@ -165,6 +165,13 @@ footer{text-align:center;font-size:13px;color:var(--mute);padding:0 16px 30px}
 
   <section class="paper view" id="v-ql" hidden>
     <div class="slip-h"><b id="qlTitle">QUẢN LÝ DUYỆT ĐƠN</b><span id="qlSub">Chỉ mở được bằng link quản lý riêng</span></div>
+    <form id="login" class="grid" novalidate hidden>
+      <div class="f"><label for="mgr">Bạn là</label><select id="mgr"><option value="">Đang tải…</option></select></div>
+      <div class="f"><label for="pin">Mã PIN</label><input id="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="4 số"></div>
+      <div class="f full"><button type="submit" id="loginBtn">Vào duyệt đơn</button><div class="hint">Mỗi người một mã PIN riêng. Máy này sẽ nhớ cho lần sau.</div></div>
+    </form>
+    <div id="qlBody" hidden>
+    <div class="row" style="margin:0 0 12px"><button type="button" class="ghost" id="logout" hidden style="min-height:38px;padding:7px 12px;font-size:14px">Đổi người duyệt</button></div>
     <div class="f" style="margin-bottom:14px"><label for="who">Tên người duyệt (nhân viên sẽ thấy)</label><input id="who" placeholder="VD: Chị Như"></div>
     <div class="stats" id="stats"></div>
     <div class="bar">
@@ -174,6 +181,7 @@ footer{text-align:center;font-size:13px;color:var(--mute);padding:0 16px 30px}
       <button class="ghost" id="reload" type="button">Tải lại</button>
     </div>
     <div id="adminList"></div>
+    </div>
   </section>
 </main>
 <footer>Đơn được lưu vào hệ thống của công ty. Kết quả duyệt xem ở tab "Tra cứu đơn".</footer>
@@ -330,11 +338,18 @@ var renderAdmin=function(){var fs=$('#fStatus').value,ft=$('#fType').value,fq=$(
 var loadAdmin=function(){$('#adminList').innerHTML='<div class="empty">Đang tải…</div>';
   return run('adminList',K).then(function(l){A.list=l;renderAdmin()}).catch(function(x){$('#adminList').innerHTML='<div class="empty">'+esc(errMsg(x))+'</div>'})};
 var K='';try{localStorage.removeItem('vt-ql')}catch(e){}
-var startAdmin=function(fromLink){if(!K)return;run('whoAmI',K).then(function(r){if(r&&r.admin){A.role=r.role||'hr';A.group=r.group||'';
+var CHUNG=false;
+var showLogin=function(msg){$('#qlBody').hidden=true;$('#login').hidden=false;$('#tabQl').hidden=false;show('ql');$('#qlTitle').textContent='QUẢN LÝ · ĐĂNG NHẬP';$('#qlSub').textContent=msg||'Chọn tên và nhập mã PIN của bạn';
+  run('managers').then(function(l){var cur=$('#mgr').value||store.get('vt-qlrole');$('#mgr').innerHTML='<option value="">— Chọn —</option>'+l.map(function(x){return '<option value="'+esc(x.id)+'">'+esc(x.ten)+'</option>'}).join('');if(cur)$('#mgr').value=cur}).catch(function(x){toast(errMsg(x))})};
+$('#login').addEventListener('submit',function(e){e.preventDefault();var id=$('#mgr').value,pin=$('#pin').value.trim();if(!id){toast('Chọn tên của bạn.');return}if(!pin){toast('Nhập mã PIN.');return}
+  $('#loginBtn').disabled=true;K=id+'|'+pin;startAdmin(true,function(ok,err){$('#loginBtn').disabled=false;if(ok){store.set('vt-qltok',K);store.set('vt-qlrole',id);$('#pin').value=''}else{K='';toast(err||'Mã PIN không đúng.')}})});
+$('#logout').addEventListener('click',function(){try{localStorage.removeItem('vt-qltok')}catch(e){}K='';A.list=[];showLogin()});
+var startAdmin=function(fromLink,cb){if(!K)return;run('whoAmI',K).then(function(r){if(r&&r.admin){A.role=r.role||'hr';A.group=r.group||'';$('#login').hidden=true;$('#qlBody').hidden=false;$('#logout').hidden=!CHUNG;if(cb)cb(true);
     if(A.role==='dept'){$('#qlTitle').textContent='QUẢN LÝ '+A.group.toUpperCase()+' · DUYỆT CẤP 1';$('#qlSub').textContent='Đơn của '+(r.depts||[]).join(', ')+' · sau đó Nhân sự duyệt cuối';$('#who').placeholder='VD: Anh Hùng – QL '+A.group}
     else{$('#qlTitle').textContent='NHÂN SỰ · DUYỆT CUỐI';$('#qlSub').textContent='Quản lý bộ phận cho ý kiến trước, Nhân sự chốt'}
-    $('#fStatus').value=A.role==='dept'?'Chờ QL bộ phận':'';$('#tabQl').hidden=false;if(fromLink)show('ql');loadAdmin()}else{try{localStorage.removeItem('vt-ql')}catch(e){}}}).catch(function(){})};
-(function(){var q='';try{q=new URLSearchParams(location.search).get('ql')||''}catch(e){}if(q)K=q;startAdmin(!!q)})();
+    $('#fStatus').value=A.role==='dept'?'Chờ QL bộ phận':'';$('#tabQl').hidden=false;if(fromLink)show('ql');loadAdmin()}else{if(cb)cb(false);else if(CHUNG){try{localStorage.removeItem('vt-qltok')}catch(e){}K='';showLogin('Mã PIN đã đổi, đăng nhập lại.')}}}).catch(function(x){if(cb)cb(false,errMsg(x))})};
+(function(){var q='',sp;try{sp=new URLSearchParams(location.search);q=sp.get('ql')||'';CHUNG=sp.has('quanly')}catch(e){}
+  if(q){K=q;startAdmin(true)}else if(CHUNG){K=store.get('vt-qltok');if(K){$('#tabQl').hidden=false;show('ql');$('#qlBody').hidden=false;startAdmin(true)}else showLogin()}})();
 ['#fStatus','#fType'].forEach(function(s){$(s).addEventListener('change',renderAdmin)});$('#fQ').addEventListener('input',renderAdmin);
 $('#reload').addEventListener('click',loadAdmin);
 document.addEventListener('click',function(e){var b=e.target.closest('button[data-dec]');if(!b)return;var id=b.dataset.id,st=b.dataset.dec;
