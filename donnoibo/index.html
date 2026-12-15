@@ -157,7 +157,7 @@ footer{text-align:center;font-size:13px;color:var(--mute);padding:0 16px 30px}
   <section class="paper view" id="v-tra" hidden>
     <div class="slip-h"><b>TRA CỨU ĐƠN</b><span>Nhập mã đơn đã nhận khi gửi</span></div>
     <form id="look" class="grid" novalidate>
-      <div class="f full"><label for="lkCode">Mã đơn</label><input id="lkCode" placeholder="VD: VT0012-K7Q" autocapitalize="characters"><div class="hint">Máy này tự nhớ các đơn bạn đã gửi, bấm nút bên dưới để xem.</div></div>
+      <div class="f full"><label for="lkCode">Mã đơn</label><input id="lkCode" placeholder="VD: VT151226-1 K7Q" autocapitalize="characters"><div class="hint">Nhập mã đơn và mã kiểm tra (3 ký tự). Máy này tự nhớ các đơn bạn đã gửi, chỉ cần bấm nút bên dưới.</div></div>
       <div class="f full"><button type="submit" id="lkBtn">Xem đơn của tôi</button></div>
     </form>
     <div id="mineList" style="margin-top:16px"></div>
@@ -253,8 +253,8 @@ $('#form').addEventListener('submit',function(e){e.preventDefault();
   store.set('vt-emp',empId);if(!nv){store.set('vt-name',name);store.set('vt-dept',dept)}
   $('#send').disabled=true;$('#send').textContent='Đang gửi…';
   run('submit',{type:t,emp:nv?nv.id:'',name:name,dept:dept,prio:$('#prio').value,f:f}).then(function(r){
-    var cs=codes();cs.unshift(r.id);store.set('vt-codes',JSON.stringify(cs.slice(0,50)));
-    $('#done').innerHTML='Đã gửi đơn <b>'+esc(r.id)+'</b> lúc '+esc(r.at)+'. Ghi nhớ mã này để tra cứu kết quả ở tab "Tra cứu đơn".';
+    var cs=codes();cs.unshift(r.id+(r.tok?'|'+r.tok:''));store.set('vt-codes',JSON.stringify(cs.slice(0,50)));
+    $('#done').innerHTML='Đã gửi đơn <b>'+esc(r.id)+'</b>'+(r.tok?' · mã kiểm tra <b>'+esc(r.tok)+'</b>':'')+' lúc '+esc(r.at)+'. Kết quả xem ở tab "Tra cứu đơn".';
     $('#form').reset();fill();setType();showDays();window.scrollTo(0,0);toast('Gửi đơn thành công!');
   }).catch(function(x){toast('Chưa gửi được: '+errMsg(x))}).then(function(){$('#send').disabled=false;$('#send').textContent='Gửi đơn'});
 });
@@ -262,7 +262,7 @@ $('#form').addEventListener('submit',function(e){e.preventDefault();
 /* card */
 var REC={};
 var card=function(r,admin){REC[r.id]=r;
-  var rows=[['Mã đơn',r.id],['Mã NV',r.emp],['Chi tiết',r.summary],[r.type==='idea'?'Nội dung':'Lý do',r.reason]];
+  var rows=[['Mã đơn',r.id],['Mã kiểm tra',admin?'':r.tok],['Mã NV',r.emp],['Chi tiết',r.summary],[r.type==='idea'?'Nội dung':'Lý do',r.reason]];
   if(admin)rows.splice(1,0,['SĐT',r.phone]);
   var dl=rows.filter(function(x){return x[1]}).map(function(x){return '<dt>'+esc(x[0])+'</dt><dd>'+esc(x[1])+'</dd>'}).join('');
   var st=stage(r),fin=r.status&&r.status!=='Chờ duyệt';
@@ -284,7 +284,7 @@ var wrapLines=function(g,t,w){var out=[];String(t==null?'':t).split('\n').forEac
   words.forEach(function(wd){var test=line?line+' '+wd:wd;if(g.measureText(test).width>w&&line){out.push(line);line=wd}else line=test});out.push(line)});return out};
 var drawShot=function(r){
   var W=1080,P=64,F='"Be Vietnam Pro",system-ui,sans-serif',c=document.createElement('canvas'),g=c.getContext('2d');
-  var rows=[['Mã đơn',r.id],['Người gửi',r.name+(r.emp?'  ·  '+r.emp:'')],['Bộ phận',r.dept],['Gửi lúc',r.at+(r.urgent?'  ·  GẤP':'')],['Chi tiết',r.summary],[r.type==='idea'?'Nội dung':'Lý do',r.reason]].filter(function(x){return x[1]});
+  var rows=[['Mã đơn',r.id+(r.tok?'  ·  mã kiểm tra '+r.tok:'')],['Người gửi',r.name+(r.emp?'  ·  '+r.emp:'')],['Bộ phận',r.dept],['Gửi lúc',r.at+(r.urgent?'  ·  GẤP':'')],['Chi tiết',r.summary],[r.type==='idea'?'Nội dung':'Lý do',r.reason]].filter(function(x){return x[1]});
   var reply=[l1Txt(r)?'QL bộ phận – '+l1Txt(r):'',hrTxt(r)?'Nhân sự – '+hrTxt(r):''].filter(Boolean).join('\n');
   var layout=function(draw){var y=0;
     if(draw){g.fillStyle='#1456d6';g.fillRect(0,0,W,190);g.fillStyle='rgba(255,255,255,.85)';g.font='600 28px '+F;g.fillText('CÔNG TY TNHH VIỆT THẮNG · ĐƠN NỘI BỘ',P,70);
@@ -317,10 +317,10 @@ $('#shotShare').addEventListener('click',function(){if(!SHOT)return;navigator.sh
 $('#shotSave').addEventListener('click',function(){if(!SHOT)return;var a=document.createElement('a');a.href=SHOT.url;a.download=SHOT.file.name;document.body.appendChild(a);a.click();a.remove()});
 
 /* tra cứu */
-$('#look').addEventListener('submit',function(e){e.preventDefault();var c=$('#lkCode').value.trim().toUpperCase(),cs=codes();if(c&&cs.indexOf(c)<0)cs.unshift(c);
+$('#look').addEventListener('submit',function(e){e.preventDefault();var c=$('#lkCode').value.trim().toUpperCase().split(/[\s|]+/).filter(Boolean).join('|'),cs=codes();if(c&&cs.indexOf(c)<0)cs.unshift(c);
   if(!cs.length){toast('Nhập mã đơn.');return}
   $('#lkBtn').disabled=true;$('#mineList').innerHTML='<div class="empty">Đang tải…</div>';
-  run('myRequests',cs).then(function(l){if(c&&l.some(function(r){return r.id.toUpperCase()===c})&&codes().indexOf(c)<0)store.set('vt-codes',JSON.stringify([c].concat(codes()).slice(0,50)));$('#mineList').innerHTML=l.length?l.map(function(r){return card(r,false)}).join(''):'<div class="empty">Chưa có đơn nào.</div>'})
+  run('myRequests',cs).then(function(l){if(c&&l.some(function(r){return r.id.toUpperCase()===c.split('|')[0]})&&codes().indexOf(c)<0)store.set('vt-codes',JSON.stringify([c].concat(codes()).slice(0,50)));$('#mineList').innerHTML=l.length?l.map(function(r){return card(r,false)}).join(''):'<div class="empty">Chưa có đơn nào.</div>'})
    .catch(function(x){$('#mineList').innerHTML='<div class="empty">'+esc(errMsg(x))+'</div>'}).then(function(){$('#lkBtn').disabled=false})});
 
 /* quản lý: chỉ hiện với tài khoản chủ app */
