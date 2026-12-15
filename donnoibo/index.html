@@ -175,7 +175,7 @@ footer{text-align:center;font-size:13px;color:var(--mute);padding:0 16px 30px}
     <div class="f" style="margin-bottom:14px"><label for="who">Tên người duyệt (nhân viên sẽ thấy)</label><input id="who" placeholder="VD: Chị Như"></div>
     <div class="stats" id="stats"></div>
     <div class="bar">
-      <select id="fStatus"><option value="">Tất cả</option><option>Chờ QL bộ phận</option><option value="Chờ nhân sự duyệt">Chờ nhân sự (đơn HCNS, quản lý)</option><option>Đã duyệt</option><option>Từ chối</option></select>
+      <select id="fStatus"><option value="">Tất cả</option><option>Chờ QL bộ phận</option><option>Chờ nhân sự duyệt</option><option>Đã duyệt</option><option>Từ chối</option></select>
       <select id="fType"><option value="">Mọi loại đơn</option><option value="leave">Đơn xin nghỉ phép</option><option value="checkin">Quên chấm công</option><option value="advance">Ứng lương</option><option value="purchase">Mua vật dụng</option><option value="idea">Đề xuất</option></select>
       <input id="fQ" type="search" placeholder="Tìm tên, bộ phận, mã…">
       <button class="ghost" id="reload" type="button">Tải lại</button>
@@ -200,7 +200,8 @@ var vnd=function(n){return Number(n||0).toLocaleString('vi-VN')+'đ'};
 var dmy=function(s){return s?s.split('-').reverse().join('/'):''};
 var CLS={'Chờ duyệt':'s-pending','Chờ QL bộ phận':'s-pending','Chờ nhân sự duyệt':'s-pending','Đã duyệt':'s-approved','Từ chối':'s-rejected'};
 var SHORT={'Chờ QL bộ phận':'Chờ QL duyệt','Chờ nhân sự duyệt':'Chờ nhân sự'};var stamp=function(r){var t=stage(r);return SHORT[t]||t};
-var stage=function(r){return r.status&&r.status!=='Chờ duyệt'?r.status:(r.skip?'Chờ nhân sự duyệt':'Chờ QL bộ phận')};
+var HRF=function(r){return r.skip||r.type==='advance'};/* ứng lương: Nhân sự duyệt cuối */
+var stage=function(r){return r.status&&r.status!=='Chờ duyệt'?r.status:((r.skip||(r.type==='advance'&&r.l1))?'Chờ nhân sự duyệt':'Chờ QL bộ phận')};
 var l1Txt=function(r){return r.l1?((r.l1by||'QL bộ phận')+(r.l1at?' · '+r.l1at:'')+': '+r.l1+(r.l1note?' – '+r.l1note:'')):''};
 var hrTxt=function(r){return (r.by||r.note)?((r.by||'Nhân sự')+(r.decidedAt?' · '+r.decidedAt:'')+': '+(r.note||(r.status==='Đã duyệt'?'Đồng ý.':r.status==='Từ chối'?'Không đồng ý.':''))):''};
 $('#today').textContent='Ngày '+new Date().toLocaleDateString('vi-VN');
@@ -269,11 +270,12 @@ var card=function(r,admin){REC[r.id]=r;
   var reply=(r.l1?'<div class="reply"><b>Quản lý bộ phận – '+esc((r.l1by||'')+(r.l1at?' · '+r.l1at:''))+':</b> '+esc(r.l1+(r.l1note?' – '+r.l1note:''))+'</div>':'')+
     (hrTxt(r)?'<div class="reply"><b>Nhân sự – '+esc((r.by||'')+(r.decidedAt?' · '+r.decidedAt:''))+':</b> '+esc(r.note||(r.status==='Đã duyệt'?'Đồng ý.':r.status==='Từ chối'?'Không đồng ý.':''))+'</div>':'');
   var act='';
-  if(admin&&A.role==='dept')act='<div class="act" style="display:block"><textarea placeholder="Ý kiến của quản lý bộ phận (không bắt buộc)" data-note="'+esc(r.id)+'">'+esc(r.l1note)+'</textarea><div class="act">'+
+  if(admin&&A.role==='dept'&&r.type==='advance'&&fin)act='<div class="hint" style="margin-top:8px">Nhân sự đã chốt đơn ứng lương này.</div>';
+  else if(admin&&A.role==='dept')act='<div class="act" style="display:block"><textarea placeholder="Ý kiến của quản lý bộ phận (không bắt buộc)" data-note="'+esc(r.id)+'">'+esc(r.l1note)+'</textarea><div class="act">'+
     '<button class="ok" data-dec="Đồng ý" data-id="'+esc(r.id)+'">Đồng ý</button><button class="no" data-dec="Không đồng ý" data-id="'+esc(r.id)+'">Không đồng ý</button>'+
-    (r.l1?'<button class="ghost" data-dec="" data-id="'+esc(r.id)+'">Đưa về chờ</button>':'')+'</div><div class="hint">Bạn là người duyệt đơn này: Đồng ý = Đã duyệt, Không đồng ý = Từ chối.</div></div>';
-  if(admin&&A.role==='hr'&&!r.skip)act='<div class="hint" style="margin-top:8px">Đơn do quản lý bộ phận duyệt – Nhân sự chỉ xem.</div>';
-  else if(admin&&A.role==='hr')act='<div class="act" style="display:block"><textarea placeholder="Ghi chú phản hồi cho nhân viên (không bắt buộc)" data-note="'+esc(r.id)+'">'+esc(r.note)+'</textarea><div class="act">'+
+    (r.l1?'<button class="ghost" data-dec="" data-id="'+esc(r.id)+'">Đưa về chờ</button>':'')+'</div><div class="hint">'+(r.type==='advance'?'Ứng lương: sau khi bạn cho ý kiến, Nhân sự duyệt cuối.':'Bạn là người duyệt đơn này: Đồng ý = Đã duyệt, Không đồng ý = Từ chối.')+'</div></div>';
+  if(admin&&A.role==='hr'&&!HRF(r))act='<div class="hint" style="margin-top:8px">Đơn do quản lý bộ phận duyệt – Nhân sự chỉ xem.</div>';
+  else if(admin&&A.role==='hr')act='<div class="act" style="display:block">'+(!r.skip&&!r.l1&&!fin?'<div class="hint" style="color:#c23131">Quản lý bộ phận chưa cho ý kiến.</div>':'')+'<textarea placeholder="Ghi chú phản hồi cho nhân viên (không bắt buộc)" data-note="'+esc(r.id)+'">'+esc(r.note)+'</textarea><div class="act">'+
     '<button class="ok" data-dec="Đã duyệt" data-id="'+esc(r.id)+'">Duyệt</button><button class="no" data-dec="Từ chối" data-id="'+esc(r.id)+'">Từ chối</button>'+
     (fin?'<button class="ghost" data-dec="Chờ duyệt" data-id="'+esc(r.id)+'">Đưa về chờ duyệt</button>':'')+'</div></div>';
   return '<article class="card"><span class="stamp '+(CLS[st]||'s-pending')+'">'+esc(stamp(r).toUpperCase())+'</span><h3>'+esc(r.typeName)+(r.type==='idea'&&r.f&&r.f.title?': '+esc(r.f.title):'')+'</h3>'+
@@ -347,7 +349,7 @@ $('#login').addEventListener('submit',function(e){e.preventDefault();var id=$('#
 $('#logout').addEventListener('click',function(){try{localStorage.removeItem('vt-qltok')}catch(e){}K='';A.list=[];showLogin()});
 var startAdmin=function(fromLink,cb){if(!K)return;run('whoAmI',K).then(function(r){if(r&&r.admin){A.role=r.role||'hr';A.group=r.group||'';$('#login').hidden=true;$('#qlBody').hidden=false;$('#logout').hidden=!CHUNG;if(cb)cb(true);
     if(A.role==='dept'){$('#qlTitle').textContent='QUẢN LÝ '+A.group.toUpperCase()+' · DUYỆT ĐƠN';$('#qlSub').textContent='Bạn duyệt đơn của nhân viên trong nhóm';$('#who').placeholder='VD: Anh Hùng – QL '+A.group}
-    else{$('#qlTitle').textContent='NHÂN SỰ · XEM TẤT CẢ ĐƠN';$('#qlSub').textContent='Quản lý bộ phận duyệt đơn nhân viên. Nhân sự duyệt đơn của HCNS và quản lý.'}
+    else{$('#qlTitle').textContent='NHÂN SỰ · XEM TẤT CẢ ĐƠN';$('#qlSub').textContent='Nhân sự duyệt cuối đơn ứng lương và đơn của HCNS, quản lý. Các đơn khác quản lý bộ phận duyệt.'}
     $('#fStatus').value=A.role==='dept'?'Chờ QL bộ phận':'';$('#tabQl').hidden=false;if(fromLink)show('ql');loadAdmin()}else{if(cb)cb(false);else if(CHUNG){try{localStorage.removeItem('vt-qltok')}catch(e){}K='';showLogin('Mã PIN đã đổi, đăng nhập lại.')}}}).catch(function(x){if(cb)cb(false,errMsg(x))})};
 (function(){var q='',sp;try{sp=new URLSearchParams(location.search);q=sp.get('ql')||'';CHUNG=sp.has('quanly')}catch(e){}
   if(q){K=q;startAdmin(true)}else if(CHUNG){K=store.get('vt-qltok');if(K){$('#tabQl').hidden=false;show('ql');$('#qlBody').hidden=false;startAdmin(true)}else showLogin()}})();
@@ -358,9 +360,9 @@ document.addEventListener('click',function(e){var b=e.target.closest('button[dat
   var bs=$$('button[data-dec]').filter(function(x){return x.dataset.id===id});bs.forEach(function(x){x.disabled=true});
   var by=A.who||(A.role==='dept'?'QL '+A.group:'Nhân sự');
   run('decide',K,id,st,note,by).then(function(r){var o=A.list.filter(function(x){return x.id===id})[0];
-    if(o&&A.role==='dept'){o.l1=st;o.l1note=st?note:'';o.l1by=st?by:'';o.l1at=r&&r.at||'';o.status=st==='Đồng ý'?'Đã duyệt':st==='Không đồng ý'?'Từ chối':'Chờ duyệt'}
+    if(o&&A.role==='dept'){o.l1=st;o.l1note=st?note:'';o.l1by=st?by:'';o.l1at=r&&r.at||'';if(o.type!=='advance')o.status=st==='Đồng ý'?'Đã duyệt':st==='Không đồng ý'?'Từ chối':'Chờ duyệt'}
     else if(o){o.status=st;o.note=note;o.by=by;o.decidedAt=r&&r.at||''}
-    renderAdmin();toast(A.role==='dept'?(st==='Đồng ý'?'Đã duyệt đơn '+id:st?'Đã từ chối đơn '+id:'Đã đưa đơn về chờ'):st==='Đã duyệt'?'Đã duyệt đơn '+id:st==='Từ chối'?'Đã từ chối đơn '+id:'Đã đưa đơn về chờ duyệt')})
+    renderAdmin();toast(A.role==='dept'?(o&&o.type==='advance'&&st?'Đã ghi ý kiến, đơn ứng lương chuyển Nhân sự duyệt':st==='Đồng ý'?'Đã duyệt đơn '+id:st?'Đã từ chối đơn '+id:'Đã đưa đơn về chờ'):st==='Đã duyệt'?'Đã duyệt đơn '+id:st==='Từ chối'?'Đã từ chối đơn '+id:'Đã đưa đơn về chờ duyệt')})
    .catch(function(x){toast('Chưa lưu được: '+errMsg(x));bs.forEach(function(x){x.disabled=false})})});
 })();
 </script>
