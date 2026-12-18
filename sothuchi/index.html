@@ -168,7 +168,7 @@ td.in{color:var(--in)}td.out{color:var(--out)}
           <div class="f"><label for="date">Ngày <i>*</i></label><input type="date" id="date"></div>
           <div class="f"><label for="cat">Hạng mục</label><select id="cat"></select></div>
           <div class="f full"><label for="text">Nội dung <i>*</i></label><input id="text" placeholder="VD: Thu tiền in 500m vải đơn hàng anh Tuấn"></div>
-          <div class="f"><label for="who" id="whoL">Người nộp</label><input id="who" placeholder="Họ tên / công ty"></div>
+          <div class="f"><label for="who" id="whoL">Người nộp</label><input id="who" placeholder="Họ tên / công ty"><div class="hint" id="whoHint"></div></div>
           <div class="f"><label for="by">Người ghi sổ</label><input id="by" placeholder="Tên bạn"></div>
           <div class="f full"><label for="note">Ghi chú</label><textarea id="note" placeholder="Số hoá đơn, chứng từ kèm theo…"></textarea></div>
         </div>
@@ -180,6 +180,7 @@ td.in{color:var(--in)}td.out{color:var(--out)}
       <div class="bar">
         <input type="month" id="soMonth" aria-label="Tháng">
         <select id="soType" aria-label="Loại"><option value="">Thu + Chi</option><option value="thu">Chỉ thu</option><option value="chi">Chỉ chi</option></select>
+        <select id="soSale" aria-label="Sale"><option value="">Mọi sale</option></select>
         <input type="search" id="soQ" placeholder="Tìm nội dung, người…" aria-label="Tìm">
       </div>
       <div id="soList"></div>
@@ -195,6 +196,7 @@ td.in{color:var(--in)}td.out{color:var(--out)}
       </div>
       <h2>Chi theo hạng mục</h2><div id="bCatOut"></div>
       <h2>Thu theo hạng mục</h2><div id="bCatIn"></div>
+      <h2>Thu theo sale</h2><div id="bSale"></div>
       <h2>6 tháng gần nhất</h2>
       <div style="overflow-x:auto"><table><thead><tr><th>Tháng</th><th>Thu</th><th>Chi</th><th>Tồn cuối</th></tr></thead><tbody id="bHist"></tbody></table></div>
     </section>
@@ -246,7 +248,7 @@ $$('.kind button').forEach(function(x){x.addEventListener('click',function(){T=x
 var amtVal=function(){return Number($('#amt').value.replace(/\D/g,''))||0};
 $('#amt').addEventListener('input',function(e){var n=amtVal();e.target.value=n?n.toLocaleString('vi-VN'):'';$('#amtHint').textContent=n?vnd(n):''});
 $('#by').value=store.get('tc-by');
-var resetForm=function(){editing=null;$('#editBar').hidden=true;$('#amt').value='';$('#amtHint').textContent='';$('#text').value='';$('#who').value='';$('#note').value='';setType()};
+var resetForm=function(){editing=null;$('#editBar').hidden=true;$('#amt').value='';$('#amtHint').textContent='';$('#text').value='';$('#who').value='';$('#whoHint').textContent='';$('#note').value='';setType()};
 $('#editCancel').addEventListener('click',function(){resetForm();$('#date').value=TODAY;show('so')});
 
 var doSave=function(wantPrint){
@@ -270,28 +272,34 @@ $('#saveP').addEventListener('click',function(){doSave(true)});
 var startEdit=function(id){var r=ROWS.filter(function(x){return x.id===id})[0];if(!r)return;editing=id;
   T=r.type;setType(r.cat);
   $('#amt').value=r.amt.toLocaleString('vi-VN');$('#amtHint').textContent=vnd(r.amt);$('#date').value=r.date;$('#text').value=r.text;$('#who').value=r.who;$('#note').value=r.note;$('#by').value=r.by||$('#by').value;
-  $('#editId').textContent=r.id;$('#editBar').hidden=false;show('ghi');window.scrollTo(0,0)};
+  $('#who').dispatchEvent(new Event('input'));$('#editId').textContent=r.id;$('#editBar').hidden=false;show('ghi');window.scrollTo(0,0)};
 
 /* tồn quỹ */
 var renderFund=function(){var all=ROWS.reduce(function(s,r){return s+sgn(r)},0),m=inMonth(THIS_M);
   $('#fBal').textContent=vnd(all);$('#fIn').textContent=vnd(sum(m,'thu'));$('#fOut').textContent=vnd(sum(m,'chi'))};
 
+/* sale theo mã khách: VTN… = Như, VTL… = Vân… */
+var SALE={N:'Như',L:'Vân',T:'Tuyền',H:'Hà',V:'Vũ',C:'Linh',G:'Giang'};
+var saleOf=function(r){var m=String(r.who||'').trim().toUpperCase().match(/^VT([A-Z])\s*\d/);return m&&SALE[m[1]]||''};
+(function(){var o='';Object.keys(SALE).forEach(function(k){o+='<option value="'+esc(SALE[k])+'">Sale '+esc(SALE[k])+' (VT'+k+')</option>'});$('#soSale').insertAdjacentHTML('beforeend',o+'<option value="-">Không có sale</option>')})();
+var whoHint=function(){var n=saleOf({who:$('#who').value});$('#whoHint').textContent=n?'Sale: '+n:''};
+$('#who').addEventListener('input',whoHint);
 /* sổ quỹ */
 var renderSo=function(){
-  var m=$('#soMonth').value||THIS_M,t=$('#soType').value,q=$('#soQ').value.trim().toLowerCase();
-  var list=withBal().filter(function(r){return r.date.slice(0,7)===m&&(!t||r.type===t)&&(!q||(r.text+' '+r.who+' '+r.cat+' '+r.note+' '+r.id).toLowerCase().indexOf(q)>=0)}).reverse();
+  var m=$('#soMonth').value||THIS_M,t=$('#soType').value,q=$('#soQ').value.trim().toLowerCase(),sl=$('#soSale').value;
+  var list=withBal().filter(function(r){var sn=saleOf(r);return r.date.slice(0,7)===m&&(!t||r.type===t)&&(!sl||(sl==='-'?!sn:sn===sl))&&(!q||(r.text+' '+r.who+' '+r.cat+' '+r.note+' '+r.id+' '+sn).toLowerCase().indexOf(q)>=0)}).reverse();
   var h='<div class="open"><span>Tồn đầu '+esc(mLabel(m).toLowerCase())+'</span><span>'+vnd(balBefore(m))+'</span></div>';
-  if(!list.length)h+='<p class="empty">Chưa có phiếu nào'+(q||t?' khớp bộ lọc':' trong tháng này')+'.</p>';
+  if(!list.length)h+='<p class="empty">Chưa có phiếu nào'+(q||t||sl?' khớp bộ lọc':' trong tháng này')+'.</p>';
   var last='';
   list.forEach(function(r){
     if(r.date!==last){h+='<div class="day">'+esc(dayLabel(r.date))+'</div>';last=r.date}
     h+='<div class="it '+r.type+'"><div class="t">'+esc(r.text)+'</div><div class="a">'+(r.type==='thu'?'+':'−')+vnd(r.amt)+'</div>'+
-      '<div class="m">'+esc(r.id)+' · '+esc(r.cat)+(r.who?' · '+esc(r.who):'')+(r.note?' · '+esc(r.note):'')+'</div><div class="bal">tồn '+vnd(r.bal)+'</div>'+
+      '<div class="m">'+esc(r.id)+' · '+esc(r.cat)+(r.who?' · '+esc(r.who):'')+(saleOf(r)?' · <b>Sale '+esc(saleOf(r))+'</b>':'')+(r.note?' · '+esc(r.note):'')+'</div><div class="bal">tồn '+vnd(r.bal)+'</div>'+
       '<div class="act"><button class="ghost sm" data-pr="'+esc(r.id)+'">In phiếu</button><button class="ghost sm" data-ed="'+esc(r.id)+'">Sửa</button><button class="ghost sm" data-del="'+esc(r.id)+'">Xoá</button></div></div>';
   });
   $('#soList').innerHTML=h;
 };
-['#soMonth','#soType','#soQ'].forEach(function(s){$(s).addEventListener('input',renderSo)});
+['#soMonth','#soType','#soQ','#soSale'].forEach(function(s){$(s).addEventListener('input',renderSo)});
 $('#soList').addEventListener('click',function(e){
   var b=e.target.closest('button');if(!b)return;
   if(b.dataset.pr)return openPrint(b.dataset.pr);
@@ -310,6 +318,7 @@ var renderBc=function(){
   var m=$('#bcMonth').value||THIS_M,list=inMonth(m),o=balBefore(m),i=sum(list,'thu'),x=sum(list,'chi');
   $('#bOpen').textContent=vnd(o);$('#bIn').textContent=vnd(i);$('#bOut').textContent=vnd(x);$('#bClose').textContent=vnd(o+i-x);
   $('#bCatOut').innerHTML=catBars(list,'chi','var(--out)');$('#bCatIn').innerHTML=catBars(list,'thu','var(--in)');
+  $('#bSale').innerHTML=catBars(list.filter(function(r){return r.type==='thu'}).map(function(r){return {type:'thu',amt:r.amt,cat:saleOf(r)?'Sale '+saleOf(r):'Không có sale'}}),'thu','var(--in)');
   var h='',y=Number(m.slice(0,4)),mo=Number(m.slice(5));
   for(var n=0;n<6;n++){var mm=y+'-'+pad(mo),l=inMonth(mm),a=sum(l,'thu'),c=sum(l,'chi');
     h+='<tr><td>'+mo+'/'+y+'</td><td class="in">'+vnd(a)+'</td><td class="out">'+vnd(c)+'</td><td>'+vnd(balBefore(mm)+a-c)+'</td></tr>';
