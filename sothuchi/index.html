@@ -294,7 +294,7 @@ var renderSo=function(){
   list.forEach(function(r){
     if(r.date!==last){h+='<div class="day">'+esc(dayLabel(r.date))+'</div>';last=r.date}
     h+='<div class="it '+r.type+'"><div class="t">'+esc(r.text)+'</div><div class="a">'+(r.type==='thu'?'+':'−')+vnd(r.amt)+'</div>'+
-      '<div class="m">'+esc(r.id)+' · '+esc(r.cat)+(r.who?' · '+esc(r.who):'')+(saleOf(r)?' · <b>Sale '+esc(saleOf(r))+'</b>':'')+(r.note?' · '+esc(r.note):'')+'</div><div class="bal">tồn '+vnd(r.bal)+'</div>'+
+      '<div class="m">'+esc(r.id)+' · '+esc(r.cat)+(r.who?' · '+esc(r.who):'')+(r.note?' · '+esc(r.note):'')+'</div><div class="bal">tồn '+vnd(r.bal)+'</div>'+
       '<div class="act"><button class="ghost sm" data-pr="'+esc(r.id)+'">In phiếu</button><button class="ghost sm" data-ed="'+esc(r.id)+'">Sửa</button><button class="ghost sm" data-del="'+esc(r.id)+'">Xoá</button></div></div>';
   });
   $('#soList').innerHTML=h;
@@ -345,7 +345,7 @@ var CO={ten:'',diaChi:''};
 var LANG=store.get('tc-lang')||'vi';
 var TX={thu:['PHIẾU THU','收款单'],chi:['PHIẾU CHI','付款单'],ms:['Mẫu số','格式'],l1:['Liên 1: Lưu','第一联：存根'],l2t:['Liên 2: Giao người nộp','第二联：交缴款人'],l2c:['Liên 2: Giao người nhận','第二联：交收款人'],
   so:['Số','编号'],no:['Nợ','借'],co:['Có','贷'],whoT:['Họ và tên người nộp tiền','缴款人姓名'],whoC:['Họ và tên người nhận tiền','收款人姓名'],addr:['Địa chỉ','地址'],whyT:['Lý do nộp','缴款事由'],whyC:['Lý do chi','付款事由'],
-  amt:['Số tiền','金额'],att:['Kèm theo','附件'],attE:['chứng từ gốc.','张原始凭证'],mk:['Người lập phiếu','制单人'],pT:['Người nộp tiền','缴款人'],pC:['Người nhận tiền','收款人'],sign:['(Ký, họ tên)','（签名）'],got:['Đã nhận đủ số tiền (viết bằng chữ)','已收足款项（大写）']};
+  amt:['Số tiền','金额'],att:['Kèm theo','附件'],attE:['chứng từ gốc.','张原始凭证'],mk:['Người lập phiếu','制单人'],pT:['Người nộp tiền','缴款人'],pC:['Người nhận tiền','收款人'],sign:['(Ký, họ tên)','（签名）'],got:['Đã nhận đủ số tiền (viết bằng chữ)','已收足款项（大写）'],sale:['Nhân viên sale','销售员']};
 var L=function(k){var t=TX[k];return LANG==='vi'?t[0]:LANG==='zh'?t[1]:t[0]+' / '+t[1]};
 var cnUpper=function(n){n=Math.round(n||0);if(!n)return '零越南盾整';
   var D='零一二三四五六七八九',U=['','十','百','千'],B=['','万','亿','万亿'];
@@ -361,7 +361,7 @@ var voucher=function(r,which){
   return '<div class="vc"><div class="vh"><div><b>'+esc(CO.ten)+'</b><br>'+esc(CO.diaChi)+'</div><div class="ms"><b>'+L('ms')+' '+(thu?'01':'02')+' - TT</b>'+(which?'<br><i>'+L(which===1?'l1':thu?'l2t':'l2c')+'</i>':'')+'</div></div>'+
    '<div class="vt"><div></div><div><h2>'+(LANG==='zh'?T[1]:T[0])+'</h2>'+(LANG==='both'?'<div class="zt">'+T[1]+'</div>':'')+'<div class="dt">'+(LANG==='vi'?dvi:LANG==='zh'?dzh:dvi+'<br>'+dzh)+'</div></div>'+
    '<div class="no">'+L('so')+c+' <b>'+esc(r.id)+'</b><br>'+L('no')+c+' '+(thu?'111':'..........')+'<br>'+L('co')+c+' '+(thu?'..........':'111')+'</div></div>'+
-   line(L(thu?'whoT':'whoC'),esc(r.who))+line(L('addr'),'')+line(L(thu?'whyT':'whyC'),trv(r,'text'))+
+   line(L(thu?'whoT':'whoC'),esc(r.who))+(saleOf(r)?line(L('sale'),esc(saleOf(r))):'')+line(L('addr'),'')+line(L(thu?'whyT':'whyC'),trv(r,'text'))+
    line(L('amt'),LANG==='zh'?r.amt.toLocaleString('vi-VN')+' 越南盾':vnd(r.amt))+
    (LANG!=='zh'?line('Viết bằng chữ',esc(docSo(r.amt)),'i'):'')+(LANG!=='vi'?line('金额（中文）',cnUpper(r.amt),'i'):'')+
    line(L('att'),trv(r,'note'),'b',L('attE'))+
